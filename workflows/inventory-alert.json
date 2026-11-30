@@ -1,0 +1,220 @@
+{
+  "name": "Alerta complementar de estoque",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inventory-alert",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "cfcc5524-826d-4a91-9207-405a154fd529",
+      "name": "Receber análise",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        160,
+        320
+      ],
+      "webhookId": "069e14f3-aafc-4903-b356-1c51befc765e"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\nconst allowed = ['disponivel', 'baixo', 'esgotado'];\nconst valid = body && typeof body === 'object'\n  && typeof body.codigo === 'string' && /^PRD-\\d{3}$/.test(body.codigo)\n  && typeof body.nome === 'string' && body.nome.trim().length > 0\n  && allowed.includes(body.status)\n  && Number.isInteger(body.quantidade_atual) && body.quantidade_atual >= 0\n  && Number.isInteger(body.estoque_minimo) && body.estoque_minimo >= 0\n  && typeof body.resposta === 'string' && body.resposta.trim().length > 0;\nif (!valid) {\n  return [{ json: { valido: false, erro: 'entrada_invalida', mensagem: 'A análise recebida está incompleta ou inválida.' } }];\n}\nconst expected = body.quantidade_atual === 0\n  ? 'esgotado'\n  : body.quantidade_atual <= body.estoque_minimo ? 'baixo' : 'disponivel';\nif (body.status !== expected) {\n  return [{ json: { valido: false, erro: 'status_inconsistente', mensagem: 'O status não corresponde às quantidades informadas.' } }];\n}\nconst alerta = body.status !== 'disponivel';\nconst prioridade = body.status === 'esgotado' ? 'critica' : body.status === 'baixo' ? 'alta' : 'nenhuma';\nconst mensagem = body.status === 'esgotado'\n  ? 'Reposição urgente: ' + body.nome + ' (' + body.codigo + ') está esgotado.'\n  : body.status === 'baixo'\n    ? 'Estoque baixo: ' + body.nome + ' (' + body.codigo + ') tem ' + body.quantidade_atual + ' unidade(s), com mínimo de ' + body.estoque_minimo + '.'\n    : 'Estoque adequado: ' + body.nome + ' (' + body.codigo + ') tem ' + body.quantidade_atual + ' unidade(s), acima do mínimo de ' + body.estoque_minimo + '.';\nreturn [{ json: {\n  valido: true,\n  codigo: body.codigo,\n  status: body.status,\n  alerta,\n  prioridade,\n  mensagem,\n  resposta_agente: body.resposta\n} }];"
+      },
+      "id": "92767d34-5d29-4d43-a9a0-1e669e063dd9",
+      "name": "Validar e classificar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3d4ddf54-8cc9-4fea-8c5b-f292c8d6575b",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "08913f70-87c5-485a-b0b6-870dd7957609",
+      "name": "Dados válidos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        580,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7c8bf650-b83f-462d-b149-a066f9f7d64a",
+              "leftValue": "={{ $json.alerta }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d2458fb0-2cc9-455c-8daf-25f429a014e8",
+      "name": "Exige alerta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        780,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { codigo: $json.codigo, status: $json.status, alerta: $json.alerta, prioridade: $json.prioridade, mensagem: $json.mensagem, resposta_agente: $json.resposta_agente } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "7da25e4c-753c-4638-a4b9-59b58522387d",
+      "name": "Responder alerta",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        960,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { codigo: $json.codigo, status: $json.status, alerta: $json.alerta, prioridade: $json.prioridade, mensagem: $json.mensagem, resposta_agente: $json.resposta_agente } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "e3b96451-c043-4d65-9553-d8bbd19003b9",
+      "name": "Responder estoque adequado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { erro: $json.erro, mensagem: $json.mensagem } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "a0f5151f-a50c-4af7-a671-1ce58ad12385",
+      "name": "Responder erro",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        960,
+        500
+      ]
+    }
+  ],
+  "connections": {
+    "Receber análise": {
+      "main": [
+        [
+          {
+            "node": "Validar e classificar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar e classificar": {
+      "main": [
+        [
+          {
+            "node": "Dados válidos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dados válidos?": {
+      "main": [
+        [
+          {
+            "node": "Exige alerta?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exige alerta?": {
+      "main": [
+        [
+          {
+            "node": "Responder alerta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder estoque adequado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}
