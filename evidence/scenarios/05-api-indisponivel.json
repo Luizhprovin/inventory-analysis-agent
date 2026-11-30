@@ -1,0 +1,13 @@
+{
+  "pergunta": "Qual a situação do PRD-503?",
+  "resposta": "Não foi possível concluir a consulta: A API de estoque respondeu com HTTP 503.",
+  "acao": "consultar",
+  "produto": null,
+  "situacao": null,
+  "automacao": null,
+  "etapas": [
+    "interpretar",
+    "consultar",
+    "responder_produto"
+  ]
+}
