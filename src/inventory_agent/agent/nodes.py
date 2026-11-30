@@ -4,8 +4,9 @@ from typing import Protocol
 
 from ..automation.n8n import AutomationError
 from ..inventory.api import StockAPIError
-from ..inventory.models import InventoryStatus, Product, classify_stock
+from ..inventory.models import Product, classify_stock
 from .planner import Decision, PlannerError
+from .responses import product_answer
 from .state import AgentState
 
 
@@ -48,6 +49,13 @@ class InventoryNodes:
     def interpretar(self, state: AgentState) -> dict:
         try:
             decision = self.planner.plan(state["pergunta"])
+            if decision.acao == "retomar":
+                previous_code = state.get("codigo_anterior")
+                decision = (
+                    Decision(acao="consultar", referencia=previous_code, foco=decision.foco)
+                    if previous_code
+                    else Decision(acao="esclarecer")
+                )
             return {"decisao": decision, "etapas": [*state["etapas"], "interpretar"]}
         except PlannerError as exc:
             return {"erro": str(exc), "etapas": [*state["etapas"], "interpretar"]}
@@ -99,23 +107,7 @@ class InventoryNodes:
         if "erro" in state:
             answer = f"Não foi possível concluir a consulta: {state['erro']}"
         else:
-            product = state["produto"]
-            status = state["situacao"]
-            quantity = product.quantidade_atual
-            minimum = product.estoque_minimo
-            if status == InventoryStatus.ESGOTADO:
-                explanation = "Não há unidades disponíveis."
-            elif quantity == minimum:
-                explanation = "A quantidade está exatamente no estoque mínimo."
-            elif status == InventoryStatus.BAIXO:
-                explanation = f"Faltam {minimum - quantity} para atingir o estoque mínimo."
-            else:
-                explanation = f"Há {quantity - minimum} acima do estoque mínimo."
-            answer = (
-                f"{product.nome} ({product.codigo}): {quantity} {product.unidade} em estoque; "
-                f"mínimo {minimum}. Situação: {status.value}. {explanation} "
-                "Fonte: API de estoque consultada nesta solicitação."
-            )
+            answer = product_answer(state["produto"], state["situacao"], state["decisao"].foco)
         return {"resposta": answer, "etapas": [*state["etapas"], "responder_produto"]}
 
     def rota_publicacao(self, state: AgentState) -> str:
@@ -132,7 +124,7 @@ class InventoryNodes:
         if "erro" in state:
             answer = f"Não foi possível interpretar a solicitação: {state['erro']}"
         elif state["decisao"].acao == "esclarecer":
-            answer = "Informe o código, como PRD-001, ou o nome do produto que deseja consultar."
+            answer = "Qual produto você quer consultar? Pode me passar o nome ou o código."
         else:
             answer = (
                 "Posso consultar a disponibilidade e a situação de produtos e explicar "

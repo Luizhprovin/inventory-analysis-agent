@@ -104,7 +104,7 @@ Com os serviços dos passos anteriores em execução, inicie a interface na past
 
 Abra `http://127.0.0.1:8080`. A tela aceita perguntas por nome ou código e mostra a quantidade, o estoque mínimo, o resultado do n8n e as etapas executadas pelo agente. Use `--port 8088` para trocar a porta se `8080` já estiver ocupada.
 
-A conversa fica na aba atual e é apagada quando a página é recarregada. Cada pergunta é processada de forma independente. A interface usa as mesmas configurações do `.env` e é servida apenas no computador local.
+A conversa fica na aba atual e é apagada quando a página é recarregada. Depois de consultar um produto, você pode perguntar, por exemplo, “E qual é o mínimo dele?”. O agente usa o código do último produto encontrado e consulta a API novamente. O modo interativo do Terminal também aceita perguntas de continuidade. A interface usa as mesmas configurações do `.env` e é servida apenas no computador local.
 
 ## Verificação
 

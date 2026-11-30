@@ -1,5 +1,6 @@
 from langgraph.graph import END, START, StateGraph
 
+from ..inventory.api import CODIGO_PRODUTO
 from .nodes import InventoryNodes, Planner, Publisher, StockReader
 from .state import AgentResult, AgentState
 
@@ -40,11 +41,16 @@ class InventoryAgent:
         graph.add_edge("responder_sem_consulta", END)
         self.graph = graph.compile()
 
-    def ask(self, question: str) -> AgentResult:
+    def ask(self, question: str, *, previous_product_code: str | None = None) -> AgentResult:
         question = question.strip()
         if not 1 <= len(question) <= 1000:
             raise ValueError("A pergunta deve conter de 1 a 1000 caracteres.")
-        state = self.graph.invoke({"pergunta": question, "etapas": []})
+        initial: AgentState = {"pergunta": question, "etapas": []}
+        if previous_product_code:
+            if not CODIGO_PRODUTO.fullmatch(previous_product_code):
+                raise ValueError("O código anterior precisa seguir o formato PRD-001.")
+            initial["codigo_anterior"] = previous_product_code
+        state = self.graph.invoke(initial)
         decision = state.get("decisao")
         return AgentResult(
             pergunta=question,

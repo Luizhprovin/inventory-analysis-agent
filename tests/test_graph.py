@@ -10,7 +10,7 @@ PRODUCT = {
     "categoria": "Periféricos",
     "quantidade_atual": 5,
     "estoque_minimo": 10,
-    "unidade": "unidade",
+    "unidade": "un",
 }
 
 
@@ -48,12 +48,41 @@ def test_produto_existente_com_estoque_baixo_e_automacao() -> None:
     result = agent.ask("Qual a situação do PRD-001?")
 
     assert result.situacao == "baixo"
-    assert "5 unidade" in result.resposta
-    assert "mínimo 10" in result.resposta
+    assert "5 unidades" in result.resposta
+    assert "mínimo é 10" in result.resposta
     assert result.automacao == {"entregue": True, "mensagem": "Alerta registrado."}
     assert automation.payload is not None
     assert automation.payload["status"] == "baixo"
+    assert automation.payload["resposta"] == result.resposta
     assert result.etapas == ["interpretar", "consultar", "responder_produto", "publicar"]
+
+
+def test_continuacao_reconsulta_produto_e_prioriza_o_minimo() -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/produtos/PRD-001"
+        return httpx.Response(200, json={**PRODUCT, "estoque_minimo": 12})
+
+    with StockAPIClient(transport=httpx.MockTransport(respond)) as api:
+        agent = InventoryAgent(Planner(Decision(acao="retomar", foco="minimo")), api)
+        result = agent.ask("E qual é o mínimo dele?", previous_product_code="PRD-001")
+
+    assert result.produto is not None
+    assert result.produto.estoque_minimo == 12
+    assert result.resposta.startswith(
+        "O estoque mínimo de Mouse sem fio (PRD-001) é de 12 unidades."
+    )
+
+
+def test_continuacao_sem_produto_anterior_pede_esclarecimento() -> None:
+    def fail_if_called(_request: httpx.Request) -> httpx.Response:
+        raise AssertionError("Uma referência sem contexto não deve consultar a API.")
+
+    with StockAPIClient(transport=httpx.MockTransport(fail_if_called)) as api:
+        agent = InventoryAgent(Planner(Decision(acao="retomar", foco="minimo")), api)
+        result = agent.ask("E qual é o mínimo dele?")
+
+    assert result.acao == "esclarecer"
+    assert result.produto is None
 
 
 def test_produto_inexistente_nao_inventa_estoque_nem_aciona_n8n() -> None:

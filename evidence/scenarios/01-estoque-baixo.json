@@ -1,6 +1,6 @@
 {
   "pergunta": "Qual a situação do PRD-001?",
-  "resposta": "Mouse sem fio (PRD-001): 5 un em estoque; mínimo 10. Situação: baixo. Faltam 5 para atingir o estoque mínimo. Fonte: API de estoque consultada nesta solicitação.",
+  "resposta": "Há 5 unidades de Mouse sem fio (PRD-001) em estoque. O mínimo é 10, então faltam 5 unidades para atingir esse nível.",
   "acao": "consultar",
   "produto": {
     "codigo": "PRD-001",
@@ -18,7 +18,7 @@
     "alerta": true,
     "prioridade": "alta",
     "mensagem": "Estoque baixo: Mouse sem fio (PRD-001) tem 5 unidade(s), com mínimo de 10.",
-    "resposta_agente": "Mouse sem fio (PRD-001): 5 un em estoque; mínimo 10. Situação: baixo. Faltam 5 para atingir o estoque mínimo. Fonte: API de estoque consultada nesta solicitação."
+    "resposta_agente": "Há 5 unidades de Mouse sem fio (PRD-001) em estoque. O mínimo é 10, então faltam 5 unidades para atingir esse nível."
   },
   "etapas": [
     "interpretar",

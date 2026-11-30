@@ -8,6 +8,7 @@ from .planner import Decision
 
 class AgentState(TypedDict, total=False):
     pergunta: str
+    codigo_anterior: str
     decisao: Decision
     produto: Product
     situacao: InventoryStatus

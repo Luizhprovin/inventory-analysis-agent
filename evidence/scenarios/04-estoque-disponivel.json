@@ -1,6 +1,6 @@
 {
   "pergunta": "Qual a situação do PRD-002?",
-  "resposta": "Teclado USB (PRD-002): 40 un em estoque; mínimo 15. Situação: disponivel. Há 25 acima do estoque mínimo. Fonte: API de estoque consultada nesta solicitação.",
+  "resposta": "Há 40 unidades de Teclado USB (PRD-002) em estoque, 25 unidades acima do mínimo de 15.",
   "acao": "consultar",
   "produto": {
     "codigo": "PRD-002",
@@ -18,7 +18,7 @@
     "alerta": false,
     "prioridade": "nenhuma",
     "mensagem": "Estoque adequado: Teclado USB (PRD-002) tem 40 unidade(s), acima do mínimo de 15.",
-    "resposta_agente": "Teclado USB (PRD-002): 40 un em estoque; mínimo 15. Situação: disponivel. Há 25 acima do estoque mínimo. Fonte: API de estoque consultada nesta solicitação."
+    "resposta_agente": "Há 40 unidades de Teclado USB (PRD-002) em estoque, 25 unidades acima do mínimo de 15."
   },
   "etapas": [
     "interpretar",

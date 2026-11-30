@@ -2,8 +2,8 @@ import argparse
 import json
 import sys
 
-from .agent.graph import InventoryAgent
 from .agent.runtime import AgentSettings, open_agent
+from .agent.state import AgentResult
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -27,8 +27,7 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _show_result(agent: InventoryAgent, question: str, as_json: bool) -> None:
-    result = agent.ask(question)
+def _show_result(result: AgentResult, as_json: bool) -> None:
     if as_json:
         print(json.dumps(result.model_dump(mode="json"), ensure_ascii=False, indent=2))
         return
@@ -47,9 +46,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with open_agent(settings) as agent:
             if args.pergunta:
-                _show_result(agent, args.pergunta, args.json)
+                _show_result(agent.ask(args.pergunta), args.json)
             else:
                 print("Consulta de estoque. Digite /sair para encerrar.")
+                previous_product_code = None
                 while True:
                     try:
                         question = input("Pergunta: ").strip()
@@ -59,7 +59,11 @@ def main(argv: list[str] | None = None) -> int:
                     if question.casefold() == "/sair":
                         break
                     if question:
-                        _show_result(agent, question, args.json)
+                        result = agent.ask(question, previous_product_code=previous_product_code)
+                        if result.acao == "consultar":
+                            product = result.produto
+                            previous_product_code = product.codigo if product else None
+                        _show_result(result, args.json)
     except ValueError as exc:
         print(f"Erro: {exc}", file=sys.stderr)
         return 2

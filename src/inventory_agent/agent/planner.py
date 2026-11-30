@@ -4,12 +4,15 @@ from urllib.parse import urlparse
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+AnswerFocus = Literal["situacao", "quantidade", "minimo", "reposicao"]
+
 
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    acao: Literal["consultar", "conceito", "esclarecer", "fora_escopo"]
+    acao: Literal["consultar", "retomar", "conceito", "esclarecer", "fora_escopo"]
     referencia: str | None = Field(default=None, max_length=120)
+    foco: AnswerFocus = "situacao"
 
     @model_validator(mode="after")
     def validar_referencia(self) -> "Decision":
@@ -62,16 +65,23 @@ class OllamaPlanner:
     def plan(self, question: str) -> Decision:
         instructions = (
             "Você organiza solicitações para um agente de consulta de estoque. "
-            "Escolha consultar apenas quando houver código PRD-XXX ou nome de produto "
-            "identificável. Em consultar, extraia o código ou nome em referencia. "
-            "Escolha conceito para perguntas gerais sobre estoque que não exigem dados de "
-            "um produto. Escolha esclarecer se faltar produto ou houver ambiguidade. "
+            "Escolha consultar quando a pergunta identificar um produto pelo nome ou código. "
+            "Coloque essa identificação em referencia. Escolha retomar se a pergunta fizer "
+            "referência a um produto anterior sem citar nome ou código. Em retomar, "
+            "deixe referencia nula. Um produto identificado na pergunta pede consultar. "
+            "Em consultar ou retomar, use o foco quantidade se perguntarem quanto tem, "
+            "minimo se perguntarem qual é o mínimo do produto, reposicao se perguntarem "
+            "quanto falta para atingir o mínimo, ou situacao nos demais casos. "
+            "Escolha conceito para definições gerais sobre estoque, mesmo se houver contexto. "
+            "Escolha esclarecer quando o produto não puder ser identificado com segurança. "
             "Escolha fora_escopo para cadastro, alteração, exclusão, compras, promessas "
             "ou assuntos sem relação com análise de estoque. "
             "Não invente quantidades, produtos ou resultados da API. "
             "Exemplos: 'Qual a situação de PRD-001?' => consultar, PRD-001; "
             "'Tem mouse sem fio?' => consultar, mouse sem fio; "
-            "'O que é estoque mínimo?' => conceito; "
+            "'O que é estoque mínimo?' => conceito, mesmo após consultar um produto; "
+            "'E qual é o mínimo dele?' => retomar, foco minimo; "
+            "'E quanto falta para chegar ao mínimo?' => retomar, foco reposicao; "
             "'Como está o estoque?' => esclarecer; "
             "'Cadastre um produto' => fora_escopo. "
             "Responda somente com o JSON definido pelo esquema."
@@ -80,8 +90,9 @@ class OllamaPlanner:
 
     def explain_concept(self, question: str) -> str:
         instructions = (
-            "Explique em português, com até três frases, somente o conceito de gestão de "
-            "estoque perguntado. Não cite produtos, quantidades, consultas ou ações como "
+            "Explique o conceito em português do Brasil e fale diretamente com quem perguntou. "
+            "Use até três frases curtas e palavras comuns. Não cite produtos, quantidades, "
+            "consultas ou ações como "
             "se tivessem ocorrido. Se a pergunta pedir um dado específico, diga que é "
             "preciso identificar o produto para consultá-lo. "
             "Responda somente com o JSON definido pelo esquema."
