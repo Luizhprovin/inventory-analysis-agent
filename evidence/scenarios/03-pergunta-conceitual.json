@@ -1,0 +1,12 @@
+{
+  "pergunta": "O que é estoque mínimo?",
+  "resposta": "O estoque mínimo é a quantidade mínima de um produto que deve ser mantida em um sistema de gestão para evitar interrupções na produção ou fornecimento.",
+  "acao": "conceito",
+  "produto": null,
+  "situacao": null,
+  "automacao": null,
+  "etapas": [
+    "interpretar",
+    "responder_conceito"
+  ]
+}
