@@ -112,7 +112,9 @@ A conversa fica na aba atual e é apagada quando a página é recarregada. Depoi
 
 Uma consulta coletiva pode combinar categoria e situação. Por exemplo, “Quais itens de papelaria estão com estoque baixo?” filtra os itens da categoria e mostra quantidade, mínimo e situação no painel. A lista exibe até 20 itens e informa o total. A automação n8n roda em consultas que retornam um produto individual.
 
-A busca aceita abreviações e grafias comuns, como “pol.”, “pendrive” e “mouse wireless”. Pequenos erros de digitação podem ser corrigidos quando há uma correspondência no catálogo. Códigos e valores de medida exigem correspondência exata. Se houver mais de um produto compatível, o agente apresenta as opções.
+Depois de listar uma categoria, “E quais estão esgotados?” filtra essa mesma categoria. Para ampliar a busca, peça “Quais estão esgotados em todo o catálogo?”. O filtro “não estão com estoque baixo” inclui os itens acima do mínimo e os esgotados, pois a aplicação classifica o saldo zero separadamente. “Não estão abaixo do mínimo” compara as quantidades e inclui o saldo igual ao mínimo.
+
+Tanto a consulta individual quanto a listagem aceitam abreviações e grafias comuns, como “pol.”, “pendrive” e “mouse wireless”. Pequenos erros de digitação podem ser corrigidos quando há uma correspondência no catálogo. Códigos e valores de medida exigem correspondência exata. Se houver mais de um produto compatível, o agente apresenta as opções.
 
 ## Verificação
 

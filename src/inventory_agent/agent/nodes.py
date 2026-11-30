@@ -5,15 +5,14 @@ from ..automation.n8n import AutomationError
 from ..inventory.api import StockAPIError
 from ..inventory.catalog import (
     CatalogLookupError,
+    catalog_request,
     explicit_item_reference,
     filter_catalog,
     find_by_name,
-    grounded_term,
     grounded_variant,
     matches_variant,
     related_family,
     requested_size,
-    requested_stock_filter,
     size_followup,
     types_reference,
     variant_scope,
@@ -77,7 +76,11 @@ class InventoryNodes:
             decision = self.planner.plan(question)
             family = types_reference(question)
             item = explicit_item_reference(question)
-            if family and decision.acao != "fora_escopo":
+            if decision.acao in {"consultar", "retomar", "variacao", "esclarecer"} and (
+                catalog_request(question, None, None).filter_only
+            ):
+                decision = Decision(acao="listar")
+            elif family and decision.acao != "fora_escopo":
                 decision = Decision(acao="listar", referencia=family)
             elif item and decision.acao in {"esclarecer", "retomar"}:
                 decision = Decision(acao="consultar", referencia=item, foco=decision.foco)
@@ -178,19 +181,20 @@ class InventoryNodes:
     def listar(self, state: AgentState) -> dict:
         stages = [*state["etapas"], "listar"]
         decision = state["decisao"]
+        request = catalog_request(
+            state["pergunta"], decision.referencia, state.get("termo_anterior")
+        )
         try:
             catalog = self.stock_api.list_products()
         except StockAPIError as exc:
-            return {"resposta": str(exc), "etapas": stages}
-        term = grounded_term(state["pergunta"], decision.referencia)
-        stock_filter = requested_stock_filter(state["pergunta"])
-        matches = filter_catalog(catalog, term, stock_filter)
+            return {"resposta": str(exc), "termo_catalogo": request.term, "etapas": stages}
+        matches = filter_catalog(catalog, request.term, request.stock_filter)
         shown = matches[:CATALOG_RESULT_LIMIT]
         return {
-            "resposta": catalog_answer(shown, len(matches), term, stock_filter),
+            "resposta": catalog_answer(shown, len(matches), request.term, request.stock_filter),
             "resultados": shown,
             "total_resultados": len(matches),
-            "termo_catalogo": term,
+            "termo_catalogo": request.term,
             "etapas": stages,
         }
 

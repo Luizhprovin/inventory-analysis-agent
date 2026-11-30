@@ -1,12 +1,9 @@
 import re
 import unicodedata
-from typing import Literal
+from dataclasses import dataclass
 
-from .models import InventoryStatus, Product
-
-StockFilter = Literal[
-    "baixo", "esgotado", "acima_do_minimo", "abaixo_do_minimo", "em_estoque", "repor"
-]
+from .models import Product
+from .stock_filters import StockFilter, parse_stock_filter
 
 _UNITS = {
     "pol": "polegadas",
@@ -311,52 +308,72 @@ def grounded_variant(question: str, term: str | None) -> str | None:
     return None
 
 
-def requested_stock_filter(question: str) -> StockFilter | None:
+_LIST_PREFIX = re.compile(r"^(?:e )?(?:quais|liste|listar|mostre|mostrar|quero ver|os|as)\b")
+_COLLECTIVE = re.compile(
+    r"\b(?:quais|liste|listar|mostre|mostrar|produtos|itens|desses|dessas|"
+    r"os|as|estao|esgotados|esgotadas|disponiveis)\b"
+)
+_GLOBAL_SCOPE = re.compile(
+    r"\b(?:catalogo (?:todo|inteiro|geral)|todo o catalogo|"
+    r"todas as categorias|todos os (?:itens|produtos))\b"
+)
+_SCOPE_FILLER = frozenset(
+    "a as o os de do da dos das no na nos nas em e ou que quais tem temos existem estao "
+    "esta sao ha so apenas somente me por favor todos todas todo toda geral inteiro inteira "
+    "categoria categorias catalogo produto produtos item itens tipos modelos deles delas "
+    "desses dessas dentre entre estes estas esses essas nessa nesta dessa desta lista agora".split()
+)
+
+
+@dataclass(frozen=True)
+class CatalogRequest:
+    term: str | None
+    stock_filter: StockFilter | None
+    filter_only: bool
+
+
+def catalog_request(
+    question: str, reference: str | None, previous_term: str | None
+) -> CatalogRequest:
     text = _normalize(question)
-    if re.search(r"\bnao (?:estao |esta )?esgotad[oa]s?\b", text):
-        return "em_estoque"
+    stock_filter, remaining = parse_stock_filter(text)
+    list_prefix = _LIST_PREFIX.match(remaining)
+    subject = remaining[list_prefix.end() :] if list_prefix else remaining
+    words = subject.split()
+    significant = [i for i, word in enumerate(words) if word not in _SCOPE_FILLER]
+    if not significant:
+        collective = bool(stock_filter and _COLLECTIVE.search(text))
+        inherit = collective and not _GLOBAL_SCOPE.search(text)
+        return CatalogRequest(previous_term if inherit else None, stock_filter, collective)
 
-    low = bool(re.search(r"\b(?:estoque baixo|baixo estoque)\b", text))
-    empty = bool(re.search(r"\b(?:esgotad[oa]s?|zerad[oa]s?|sem estoque)\b", text))
-    if (low and empty) or re.search(r"\b(?:reposicao|repor)\b", text):
-        return "repor"
-    if low:
-        return "baixo"
-    if empty:
-        return "esgotado"
-    if "abaixo do minimo" in text:
-        return "abaixo_do_minimo"
-    if re.search(r"\b(?:acima do minimo|estoque adequado|estoque suficiente)\b", text):
-        return "acima_do_minimo"
-    if re.search(r"\b(?:disponive(?:l|is)|com estoque|em estoque)\b", text):
-        return "em_estoque"
-    return None
-
-
-def _matches_stock(product: Product, stock_filter: StockFilter | None) -> bool:
-    if stock_filter == "em_estoque":
-        return product.quantidade_atual > 0
-    if stock_filter == "repor":
-        return product.situacao in {InventoryStatus.BAIXO, InventoryStatus.ESGOTADO}
-    if stock_filter == "acima_do_minimo":
-        return product.situacao == InventoryStatus.DISPONIVEL
-    if stock_filter == "abaixo_do_minimo":
-        return product.quantidade_atual < product.estoque_minimo
-    return stock_filter is None or product.situacao == stock_filter
+    term = grounded_term(remaining, reference)
+    if not term and list_prefix:
+        literal = " ".join(words[significant[0] : significant[-1] + 1])
+        if len(literal) <= 120:
+            term = literal
+    return CatalogRequest(term, stock_filter, False)
 
 
 def filter_catalog(
     products: list[Product], term: str | None, stock_filter: StockFilter | None
 ) -> list[Product]:
-    terms = _terms(term) if term else set()
-    code = term.strip().casefold() if term else ""
-    return [
-        product
-        for product in products
-        if _matches_stock(product, stock_filter)
-        and (
-            not term
-            or code == product.codigo.casefold()
-            or (terms and (terms <= _terms(product.nome) or terms <= _terms(product.categoria)))
-        )
-    ]
+    candidates = products
+    if term:
+        query = _name(term)
+        if re.fullmatch(r"prd [0-9]+", query):
+            candidates = [p for p in products if p.codigo.casefold() == term.strip().casefold()]
+        else:
+            candidates = [
+                p
+                for p in products
+                if _matches_name(_name(p.nome), query) or _matches_name(_name(p.categoria), query)
+            ]
+            if not candidates:
+                candidates = [
+                    p
+                    for p in products
+                    if _matches_spelling(p.nome, query) or _matches_spelling(p.categoria, query)
+                ]
+    if stock_filter is None:
+        return candidates
+    return [p for p in candidates if stock_filter.matches(p)]

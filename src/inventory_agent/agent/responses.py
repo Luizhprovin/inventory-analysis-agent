@@ -1,7 +1,8 @@
 import re
 
-from ..inventory.catalog import StockFilter, variant_description
+from ..inventory.catalog import variant_description
 from ..inventory.models import InventoryStatus, Product
+from ..inventory.stock_filters import StockFilter
 from .planner import AnswerFocus
 
 _UNIT_LABELS = {
@@ -10,15 +11,6 @@ _UNIT_LABELS = {
     "pct": ("pacote", "pacotes"),
     "l": ("litro", "litros"),
     "m": ("metro", "metros"),
-}
-
-_FILTER_PHRASES: dict[StockFilter, str] = {
-    "acima_do_minimo": "com estoque acima do mínimo",
-    "abaixo_do_minimo": "com estoque abaixo do mínimo",
-    "baixo": "com estoque baixo",
-    "esgotado": "sem unidades em estoque",
-    "em_estoque": "com unidades em estoque",
-    "repor": "que precisam de reposição",
 }
 
 
@@ -81,14 +73,14 @@ def catalog_answer(
     products: list[Product], total: int, term: str | None, stock_filter: StockFilter | None
 ) -> str:
     scope = f" na busca por “{term}”" if term else ""
-    condition = f" {_FILTER_PHRASES[stock_filter]}" if stock_filter else ""
+    condition = f" {stock_filter.description}" if stock_filter else ""
     if total == 0:
         return f"Não encontrei produtos{condition}{scope} no catálogo atual."
 
     if total == 1:
         product = products[0]
         item = f"{product.nome} ({product.codigo})"
-        intro = f"No catálogo atual, {item} é o único item que corresponde à sua pergunta."
+        intro = f"Encontrei um produto{condition}{scope} no catálogo atual: {item}."
         return f"{intro} {_stock_summary(product)}"
 
     lines = [f"No catálogo atual, encontrei {total} produtos{condition}{scope}."]
