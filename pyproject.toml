@@ -9,10 +9,12 @@ description = "Agente de análise de estoque com LangGraph e integração com AP
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
 dependencies = [
+  "fastapi>=0.120,<1.0",
   "httpx>=0.28,<0.29",
   "langgraph>=1.0,<2.0",
   "pydantic>=2.9,<3.0",
   "python-dotenv>=1.0,<2.0",
+  "uvicorn>=0.38,<1.0",
 ]
 
 [project.optional-dependencies]
@@ -20,9 +22,13 @@ dev = ["pytest>=8.0,<10.0", "ruff>=0.14,<1.0"]
 
 [project.scripts]
 estoque = "inventory_agent.cli:main"
+estoque-web = "inventory_agent.web.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"inventory_agent.web" = ["static/*.html", "static/*.css", "static/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

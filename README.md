@@ -32,6 +32,7 @@ O `StateGraph` mantém pergunta, decisão, produto, situação, resposta, erro, 
 | `src/inventory_agent/inventory/` | Cliente HTTP da API, validação dos produtos e regras de classificação. |
 | `src/inventory_agent/automation/` | Envio e validação do retorno do webhook n8n. |
 | `src/inventory_agent/cli.py` | Interface de linha de comando e configuração do ambiente. |
+| `src/inventory_agent/web/` | Interface web local e rota HTTP para consultar o mesmo agente. |
 | `workflows/` | Workflow n8n exportado em JSON. |
 | `tests/` e `evidence/` | Testes automatizados e resultados observados com os serviços locais. |
 
@@ -92,6 +93,18 @@ cp .env.example .env
 ```
 
 O arquivo `.env` contém as URLs locais e o nome do modelo. Ajuste seus valores se executar algum serviço em outro endereço. Para conversar de forma interativa, execute `.venv/bin/estoque` e encerre com `/sair`.
+
+### Interface web
+
+Com os serviços dos passos anteriores em execução, inicie a interface na pasta do projeto:
+
+```bash
+.venv/bin/estoque-web
+```
+
+Abra `http://127.0.0.1:8080`. A tela aceita perguntas por nome ou código e mostra a quantidade, o estoque mínimo, o resultado do n8n e as etapas executadas pelo agente. Use `--port 8088` para trocar a porta se `8080` já estiver ocupada.
+
+A conversa fica na aba atual e é apagada quando a página é recarregada. Cada pergunta é processada de forma independente. A interface usa as mesmas configurações do `.env` e é servida apenas no computador local.
 
 ## Verificação
 

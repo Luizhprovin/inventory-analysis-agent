@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172633">
+    <title>Agente de estoque</title>
+    <link rel="stylesheet" href="/assets/styles.css">
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body>
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Consultas rápidas">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Estoque<small>Assistente de consulta</small></span>
+        </div>
+        <div class="shortcuts">
+          <h2>Consultas de exemplo</h2>
+          <button type="button" data-question="Qual a situação do PRD-001?">
+            <span><strong>Consultar produto</strong><small>PRD-001</small></span>
+            <span class="shortcut-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button type="button" data-question="Qual a situação do PRD-999?">
+            <span><strong>Produto inexistente</strong><small>PRD-999</small></span>
+            <span class="shortcut-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button type="button" data-question="O que é estoque mínimo?">
+            <span><strong>Estoque mínimo</strong><small>Pergunta conceitual</small></span>
+            <span class="shortcut-arrow" aria-hidden="true">↗</span>
+          </button>
+        </div>
+        <p class="read-only"><span aria-hidden="true"></span> Acesso de leitura ao estoque</p>
+      </aside>
+
+      <main class="conversation" aria-labelledby="page-title">
+        <header class="conversation-header">
+          <div>
+            <h1 id="page-title">Agente de estoque</h1>
+            <p>Consulte a disponibilidade por código ou nome.</p>
+          </div>
+          <button type="button" id="reset" class="reset" disabled>Limpar conversa</button>
+        </header>
+
+        <div class="transcript" id="transcript">
+          <section id="welcome" class="welcome" aria-labelledby="welcome-title">
+            <span class="welcome-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <h2 id="welcome-title">O que você quer consultar?</h2>
+            <p>Digite uma pergunta sobre um produto ou use uma das consultas de exemplo.</p>
+          </section>
+          <div id="messages" class="messages" role="log" aria-label="Conversa com o agente"></div>
+          <p id="pending" class="pending" role="status" hidden>
+            <span class="pending-dot" aria-hidden="true"></span> O agente está analisando a pergunta…
+          </p>
+        </div>
+
+        <form id="question-form" class="composer">
+          <label class="sr-only" for="question">Pergunta sobre estoque</label>
+          <div class="input-box">
+            <textarea id="question" name="pergunta" rows="2" maxlength="1000" required
+              placeholder="Ex.: Quantas unidades do PRD-001 estão disponíveis?"></textarea>
+            <button type="submit" id="send">Enviar <span aria-hidden="true">↑</span></button>
+          </div>
+          <p>Cada pergunta é analisada separadamente.</p>
+        </form>
+      </main>
+
+      <aside class="inspector" aria-labelledby="inspector-title">
+        <header class="inspector-header">
+          <h2 id="inspector-title">Última consulta</h2>
+          <p>Dados, automação e etapas</p>
+        </header>
+        <div id="details" class="details">
+          <p class="empty-details">Os dados da próxima consulta aparecerão aqui.</p>
+        </div>
+      </aside>
+    </div>
+  </body>
+</html>

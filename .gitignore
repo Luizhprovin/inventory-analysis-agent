@@ -9,4 +9,6 @@ node_modules/
 .n8n/
 .uv-cache/
 *.egg-info/
+build/
+dist/
 

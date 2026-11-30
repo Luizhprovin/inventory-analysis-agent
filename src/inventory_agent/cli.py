@@ -1,19 +1,13 @@
 import argparse
 import json
-import os
 import sys
-from contextlib import ExitStack
-
-from dotenv import load_dotenv
 
 from .agent.graph import InventoryAgent
-from .agent.planner import OllamaPlanner
-from .automation.n8n import AutomationClient
-from .inventory.api import StockAPIClient
+from .agent.runtime import AgentSettings, open_agent
 
 
 def _parser() -> argparse.ArgumentParser:
-    load_dotenv()
+    defaults = AgentSettings.from_env()
     parser = argparse.ArgumentParser(
         prog="estoque",
         description="Consulta a situação de produtos na API de estoque.",
@@ -21,14 +15,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("pergunta", nargs="?", help="Pergunta sobre um produto ou estoque")
     parser.add_argument(
         "--api-url",
-        default=os.getenv("STOCK_API_URL", "http://127.0.0.1:8000"),
+        default=defaults.api_url,
     )
     parser.add_argument(
         "--ollama-url",
-        default=os.getenv("OLLAMA_URL", "http://127.0.0.1:11434"),
+        default=defaults.ollama_url,
     )
-    parser.add_argument("--model", default=os.getenv("OLLAMA_MODEL", "qwen3:4b"))
-    parser.add_argument("--n8n-webhook", default=os.getenv("N8N_WEBHOOK_URL"))
+    parser.add_argument("--model", default=defaults.model)
+    parser.add_argument("--n8n-webhook", default=defaults.n8n_webhook)
     parser.add_argument("--json", action="store_true", help="Exibe resultado estruturado")
     return parser
 
@@ -49,12 +43,9 @@ def _show_result(agent: InventoryAgent, question: str, as_json: bool) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    settings = AgentSettings(args.api_url, args.ollama_url, args.model, args.n8n_webhook)
     try:
-        with ExitStack() as stack:
-            planner = stack.enter_context(OllamaPlanner(args.ollama_url, args.model))
-            stock_api = stack.enter_context(StockAPIClient(args.api_url))
-            automation = AutomationClient(args.n8n_webhook) if args.n8n_webhook else None
-            agent = InventoryAgent(planner, stock_api, automation)
+        with open_agent(settings) as agent:
             if args.pergunta:
                 _show_result(agent, args.pergunta, args.json)
             else:
