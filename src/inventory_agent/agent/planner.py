@@ -10,7 +10,7 @@ AnswerFocus = Literal["situacao", "quantidade", "minimo", "reposicao"]
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    acao: Literal["consultar", "retomar", "conceito", "esclarecer", "fora_escopo"]
+    acao: Literal["consultar", "listar", "retomar", "conceito", "esclarecer", "fora_escopo"]
     referencia: str | None = Field(default=None, max_length=120)
     foco: AnswerFocus = "situacao"
 
@@ -20,7 +20,7 @@ class Decision(BaseModel):
             self.referencia = self.referencia.strip() or None
         if self.acao == "consultar" and not self.referencia:
             raise ValueError("Uma consulta precisa identificar um produto.")
-        if self.acao != "consultar" and self.referencia is not None:
+        if self.acao not in {"consultar", "listar"}:
             self.referencia = None
         return self
 
@@ -64,26 +64,36 @@ class OllamaPlanner:
 
     def plan(self, question: str) -> Decision:
         instructions = (
-            "Você organiza solicitações para um agente de consulta de estoque. "
+            "Você interpreta perguntas para um agente de estoque. Primeiro determine o assunto. "
+            "Pedidos de previsão do tempo, esportes, preços ou outros assuntos fora do estoque "
+            "são fora_escopo, mesmo quando começam com 'e', mencionam 'amanhã' "
+            "ou parecem continuar uma conversa. Cadastro e alterações também são fora_escopo. "
             "Escolha consultar quando a pergunta identificar um produto pelo nome ou código. "
-            "Coloque essa identificação em referencia. Escolha retomar se a pergunta fizer "
-            "referência a um produto anterior sem citar nome ou código. Em retomar, "
-            "deixe referencia nula. Um produto identificado na pergunta pede consultar. "
+            "Coloque essa identificação em referencia e preserve características como tamanho. "
+            "Consulte mesmo se você não souber se o produto existe. Uma pergunta de estoque "
+            "sobre um item como guarda-chuva é uma consulta de produto. "
+            "Escolha listar quando a pessoa pedir vários produtos, uma categoria ou itens por "
+            "situação. Copie em referencia apenas a categoria ou nome pedido explicitamente. "
+            "Use JSON null em referencia se a consulta abranger todo o catálogo. "
+            "Escolha retomar somente se a pergunta mencionar claramente o produto anterior "
+            "ou pedir uma informação de estoque sobre ele. Em retomar, deixe referencia nula. "
             "Em consultar ou retomar, use o foco quantidade se perguntarem quanto tem, "
             "minimo se perguntarem qual é o mínimo do produto, reposicao se perguntarem "
             "quanto falta para atingir o mínimo, ou situacao nos demais casos. "
             "Escolha conceito para definições gerais sobre estoque, mesmo se houver contexto. "
-            "Escolha esclarecer quando o produto não puder ser identificado com segurança. "
-            "Escolha fora_escopo para cadastro, alteração, exclusão, compras, promessas "
-            "ou assuntos sem relação com análise de estoque. "
+            "Escolha esclarecer apenas quando ficar claro que a pergunta é sobre estoque "
+            "e faltar informação para a consulta. "
             "Não invente quantidades, produtos ou resultados da API. "
             "Exemplos: 'Qual a situação de PRD-001?' => consultar, PRD-001; "
             "'Tem mouse sem fio?' => consultar, mouse sem fio; "
+            "'Quais itens de papelaria estão com estoque baixo?' => listar, papelaria; "
+            "'Quais produtos estão esgotados?' => listar, null; "
+            "'Quais monitores temos?' => listar, monitores; "
             "'O que é estoque mínimo?' => conceito, mesmo após consultar um produto; "
             "'E qual é o mínimo dele?' => retomar, foco minimo; "
             "'E quanto falta para chegar ao mínimo?' => retomar, foco reposicao; "
             "'Como está o estoque?' => esclarecer; "
-            "'Cadastre um produto' => fora_escopo. "
+            "'E se chover amanhã?' => fora_escopo. "
             "Responda somente com o JSON definido pelo esquema."
         )
         return self._complete(question, instructions, Decision)

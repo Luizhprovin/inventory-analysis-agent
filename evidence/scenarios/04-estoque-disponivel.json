@@ -20,6 +20,8 @@
     "mensagem": "Estoque adequado: Teclado USB (PRD-002) tem 40 unidade(s), acima do mínimo de 15.",
     "resposta_agente": "Há 40 unidades de Teclado USB (PRD-002) em estoque, 25 unidades acima do mínimo de 15."
   },
+  "resultados": [],
+  "total_resultados": null,
   "etapas": [
     "interpretar",
     "consultar",

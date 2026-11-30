@@ -1,10 +1,12 @@
 {
   "pergunta": "Qual a situação do PRD-999?",
-  "resposta": "Não foi possível concluir a consulta: Produto não encontrado na API de estoque.",
+  "resposta": "Produto não encontrado na API de estoque.",
   "acao": "consultar",
   "produto": null,
   "situacao": null,
   "automacao": null,
+  "resultados": [],
+  "total_resultados": null,
   "etapas": [
     "interpretar",
     "consultar",

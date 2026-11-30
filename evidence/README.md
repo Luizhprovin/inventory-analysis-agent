@@ -1,6 +1,6 @@
 # Evidências de execução
 
-Resultados obtidos em 30/11/2026 com a API do professor em `127.0.0.1:8000`, Ollama com `qwen3:4b` em `127.0.0.1:11434` e o workflow publicado no n8n em `127.0.0.1:5678`. As perguntas foram enviadas pela CLI com `--json` e os resultados completos foram preservados em `scenarios/`.
+Resultados obtidos em 30/11/2026 com a API do professor em `127.0.0.1:8000`, Ollama com `qwen3:4b` em `127.0.0.1:11434` e o workflow publicado no n8n em `127.0.0.1:5678`. Os resultados completos do agente foram preservados em `scenarios/`.
 
 | Cenário | Entrada | Resultado esperado | Resultado observado |
 | --- | --- | --- | --- |
@@ -9,5 +9,7 @@ Resultados obtidos em 30/11/2026 com a API do professor em `127.0.0.1:8000`, Oll
 | 3. Pergunta conceitual | `O que é estoque mínimo?` | Responder o conceito sem consultar a API. | `conceito`, etapas apenas `interpretar` e `responder_conceito`; nenhum produto ou automação. [JSON](scenarios/03-pergunta-conceitual.json) |
 | 4. Estoque adequado | `Qual a situação do PRD-002?` | Classificar quantidade 40 acima do mínimo 15 sem alerta. | `disponivel`; n8n devolveu `alerta: false`, prioridade `nenhuma`. [JSON](scenarios/04-estoque-disponivel.json) |
 | 5. Falha prevista da API | `Qual a situação do PRD-503?` | Tratar HTTP 503 sem apresentar um estoque fictício. | Resposta controlada; nenhum produto, situação ou automação. [JSON](scenarios/05-api-indisponivel.json) |
+| 6. Variante ausente | `Tem monitor?` → `E de 50 pol?` | Buscar um monitor de 50 polegadas no catálogo. | O agente informou que não encontrou a variante e identificou o monitor de 24 polegadas da consulta anterior. [JSON](scenarios/06-variante-ausente.json) |
+| 7. Categoria e situação | `Quais itens de papelaria estão com estoque baixo?` | Combinar os dois filtros e exibir a situação de cada item. | Um resultado, `PRD-005`, com 30 pacotes para um mínimo de 30. [JSON](scenarios/07-categoria-estoque-baixo.json) |
 
-Para reproduzir, siga a preparação do [README principal](../README.md), execute cada entrada com `.venv/bin/estoque "pergunta" --json` e compare os campos `acao`, `situacao`, `automacao` e `etapas`. A API de apoio também expõe `/health` para confirmar sua disponibilidade.
+Para reproduzir, siga a preparação do [README principal](../README.md) e execute cada entrada com `.venv/bin/estoque "pergunta" --json`. Para testar a variante, execute `.venv/bin/estoque --json` e envie as duas perguntas na mesma sessão. Compare `acao`, `situacao`, `resultados`, `automacao` e `etapas`. A API de apoio também expõe `/health` para confirmar sua disponibilidade.

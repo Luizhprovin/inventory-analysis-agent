@@ -60,9 +60,10 @@ def main(argv: list[str] | None = None) -> int:
                         break
                     if question:
                         result = agent.ask(question, previous_product_code=previous_product_code)
-                        if result.acao == "consultar":
-                            product = result.produto
-                            previous_product_code = product.codigo if product else None
+                        if result.produto:
+                            previous_product_code = result.produto.codigo
+                        elif result.acao == "consultar":
+                            previous_product_code = None
                         _show_result(result, args.json)
     except ValueError as exc:
         print(f"Erro: {exc}", file=sys.stderr)

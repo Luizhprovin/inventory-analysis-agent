@@ -146,3 +146,48 @@ def test_codigo_extraido_de_referencia_composta() -> None:
 
     assert result.produto is not None
     assert result.produto.codigo == "PRD-001"
+
+
+def test_variante_exige_mesma_familia_e_medida_do_catalogo() -> None:
+    monitor = {**PRODUCT, "nome": "Monitor 24 polegadas", "categoria": "Monitores"}
+    other = {**PRODUCT, "codigo": "PRD-002", "nome": "TV 50 polegadas", "categoria": "Monitores"}
+    larger = {**monitor, "codigo": "PRD-003", "nome": "Monitor 32 polegadas 4K"}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/produtos"
+        return httpx.Response(200, json={"total": 3, "produtos": [monitor, other, larger]})
+
+    with StockAPIClient(transport=httpx.MockTransport(respond)) as api:
+        agent = InventoryAgent(Planner(Decision(acao="retomar")), api)
+        missing = agent.ask("e de 50 pol?", previous_product_code="PRD-001")
+        result = agent.ask('e de 32"?', previous_product_code="PRD-001")
+
+    assert missing.acao == "variacao"
+    assert missing.produto is None
+    assert "50 polegadas" in missing.resposta
+    assert result.produto is not None
+    assert result.produto.codigo == "PRD-003"
+
+
+def test_lista_filtra_categoria_e_situacao_sem_acionar_automacao() -> None:
+    low = {**PRODUCT, "categoria": "Papelaria"}
+    sold_out = {**low, "codigo": "PRD-002", "quantidade_atual": 0}
+    other_category = {**PRODUCT, "codigo": "PRD-003"}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/produtos"
+        return httpx.Response(200, json={"total": 3, "produtos": [low, sold_out, other_category]})
+
+    automation = Automation()
+    decision = Decision(acao="listar", referencia="papelaria")
+    with StockAPIClient(transport=httpx.MockTransport(respond)) as api:
+        agent = InventoryAgent(Planner(decision), api, automation)
+        result = agent.ask("Quais itens de papelaria estão com estoque baixo?")
+        all_low = agent.ask("Quais produtos estão com estoque baixo?")
+
+    assert result.acao == "listar"
+    assert result.total_resultados == 1
+    assert [entry.produto.codigo for entry in result.resultados] == ["PRD-001"]
+    assert [entry.produto.codigo for entry in all_low.resultados] == ["PRD-001", "PRD-003"]
+    assert all(entry.situacao == "baixo" for entry in all_low.resultados)
+    assert automation.payload is None

@@ -4,7 +4,7 @@ Projeto individual de consulta e análise de estoque com Python, LangGraph, um m
 
 ## Objetivo
 
-O agente recebe uma pergunta em português, decide se precisa consultar um produto, usa a API para obter os dados e informa a situação em relação ao estoque mínimo. Ele diferencia produto disponível, estoque baixo e produto esgotado. Perguntas conceituais seguem um caminho próprio, sem consulta desnecessária. Solicitações ambíguas, produtos inexistentes e falhas da API recebem respostas controladas.
+O agente recebe perguntas em português para consultar um produto ou buscar itens no catálogo por categoria e situação de estoque. Ele compara as quantidades da API com o estoque mínimo. Perguntas conceituais e assuntos fora de estoque seguem caminhos sem consulta à API. Solicitações ambíguas, produtos inexistentes e falhas do serviço recebem respostas controladas.
 
 Quando existe uma análise de produto válida, o resultado também é enviado a um workflow do n8n. O workflow valida os dados, define a prioridade de um eventual alerta e devolve um resultado verificável à aplicação Python.
 
@@ -12,19 +12,21 @@ Quando existe uma análise de produto válida, o resultado também é enviado a 
 
 ```mermaid
 flowchart TD
-    A[Solicitação] --> B[Interpretar com Ollama]
+    A[Solicitação] --> B[Interpretar pergunta]
     B -->|Produto identificado| C[Consultar API de estoque]
+    B -->|Consulta de catálogo| I[Buscar catálogo e aplicar filtros]
     B -->|Pergunta conceitual| D[Responder conceito]
     B -->|Ambígua ou fora do escopo| E[Responder sem consulta]
     C --> F[Classificar e responder com dados da API]
     F -->|Produto válido e webhook configurado| G[Publicar análise no n8n]
     F -->|Consulta sem produto| H[Fim]
     G --> H
+    I --> H
     D --> H
     E --> H
 ```
 
-O `StateGraph` mantém pergunta, decisão, produto, situação, resposta, erro, retorno da automação e etapas executadas no estado compartilhado. Há transições condicionais após a interpretação e após a resposta de produto. O fluxo termina explicitamente em `END`.
+O `StateGraph` mantém a pergunta, o contexto do último produto e os dados da execução no estado compartilhado. O Ollama interpreta as solicitações gerais. Uma pergunta que só informa uma medida pode seguir direto para a busca de uma variante do último produto. O fluxo termina explicitamente em `END`.
 
 | Pasta | Responsabilidade |
 | --- | --- |
@@ -102,9 +104,11 @@ Com os serviços dos passos anteriores em execução, inicie a interface na past
 .venv/bin/estoque-web
 ```
 
-Abra `http://127.0.0.1:8080`. A tela aceita perguntas por nome ou código e mostra a quantidade, o estoque mínimo, o resultado do n8n e as etapas executadas pelo agente. Use `--port 8088` para trocar a porta se `8080` já estiver ocupada.
+Abra `http://127.0.0.1:8080`. A tela mostra os dados de cada produto ou o conjunto de resultados, além do retorno do n8n quando houver. Use `--port 8088` se a porta padrão já estiver ocupada.
 
-A conversa fica na aba atual e é apagada quando a página é recarregada. Depois de consultar um produto, você pode perguntar, por exemplo, “E qual é o mínimo dele?”. O agente usa o código do último produto encontrado e consulta a API novamente. O modo interativo do Terminal também aceita perguntas de continuidade. A interface usa as mesmas configurações do `.env` e é servida apenas no computador local.
+A conversa fica na aba atual e é apagada quando a página é recarregada. Você pode perguntar “E qual é o mínimo dele?” depois de uma consulta ou “E de 50 pol.?” depois de consultar um monitor. O agente usa o último produto encontrado para buscar novamente o item ou procurar uma variante da mesma família. O modo interativo do Terminal também aceita essas perguntas. A interface usa o mesmo `.env` e é servida apenas no computador local.
+
+Uma consulta coletiva pode combinar categoria e situação. Por exemplo, “Quais itens de papelaria estão com estoque baixo?” filtra os itens da categoria e mostra quantidade, mínimo e situação no painel. A lista exibe até oito itens e informa o total. A automação n8n roda em consultas que retornam um produto individual.
 
 ## Verificação
 
@@ -114,7 +118,7 @@ A conversa fica na aba atual e é apagada quando a página é recarregada. Depoi
 .venv/bin/ruff format --check .
 ```
 
-Os testes usam respostas HTTP simuladas para verificar validação, falhas, rotas do grafo e integração com o webhook. As [evidências de execução real](evidence/README.md) registram cinco cenários observados com Ollama, API do professor e n8n locais, incluindo os três cenários mínimos da atividade. Cada arquivo JSON conserva a pergunta, a decisão, os dados recebidos quando aplicáveis, a resposta e as etapas percorridas.
+Os testes usam respostas HTTP simuladas para verificar validação, falhas, rotas do grafo e integração com o webhook. As [evidências de execução real](evidence/README.md) incluem os três cenários mínimos da atividade e exemplos de busca por medida e por categoria. Cada arquivo JSON conserva a pergunta, a decisão, os dados recebidos quando aplicáveis, a resposta e as etapas percorridas.
 
 ## Limites e supervisão
 

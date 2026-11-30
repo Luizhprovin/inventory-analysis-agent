@@ -186,6 +186,9 @@ h1, h2, h3, p { margin: 0; }
 .tag.esgotado, .tag.error { background: #fee9e6; color: #8b322a; }
 .steps { display: grid; gap: .48rem; margin: 0; padding: 0 0 0 1.3rem; color: var(--muted); font-size: .78rem; line-height: 1.4; }
 .steps li::marker { color: var(--teal); font-weight: 750; }
+.catalog-results { display: grid; gap: .55rem; margin: .65rem 0 0; padding: 0; list-style: none; }
+.catalog-results li { padding: .65rem; border: 1px solid var(--line); border-radius: .55rem; }
+.catalog-results strong { display: block; margin-bottom: .25rem; font-size: .83rem; }
 
 @media (max-width: 1050px) {
   .workspace { grid-template-columns: 13rem minmax(0, 1fr); grid-template-rows: minmax(72vh, auto) auto; height: auto; }
@@ -201,7 +204,7 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 660px) {
   .workspace { display: flex; flex-direction: column; --space: 1rem; }
   .sidebar { gap: 1rem; padding: 1rem; overflow: visible; }
-  .shortcuts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+  .shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
   .shortcuts h2 { grid-column: 1 / -1; padding: 0 0 .1rem; }
   .shortcuts button { padding: .55rem .45rem; min-height: 3.85rem; }
   .shortcuts strong { font-size: .72rem; }

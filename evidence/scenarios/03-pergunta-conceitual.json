@@ -5,6 +5,8 @@
   "produto": null,
   "situacao": null,
   "automacao": null,
+  "resultados": [],
+  "total_resultados": null,
   "etapas": [
     "interpretar",
     "responder_conceito"

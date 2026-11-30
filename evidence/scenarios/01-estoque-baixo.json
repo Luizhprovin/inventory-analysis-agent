@@ -20,6 +20,8 @@
     "mensagem": "Estoque baixo: Mouse sem fio (PRD-001) tem 5 unidade(s), com mínimo de 10.",
     "resposta_agente": "Há 5 unidades de Mouse sem fio (PRD-001) em estoque. O mínimo é 10, então faltam 5 unidades para atingir esse nível."
   },
+  "resultados": [],
+  "total_resultados": null,
   "etapas": [
     "interpretar",
     "consultar",

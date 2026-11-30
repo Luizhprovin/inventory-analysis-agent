@@ -1,0 +1,15 @@
+{
+  "pergunta": "E de 50 pol?",
+  "resposta": "Não encontrei monitor de 50 polegadas no catálogo. A consulta anterior foi sobre Monitor 24 polegadas (PRD-003).",
+  "acao": "variacao",
+  "produto": null,
+  "situacao": null,
+  "automacao": null,
+  "resultados": [],
+  "total_resultados": null,
+  "etapas": [
+    "interpretar",
+    "consultar",
+    "responder_produto"
+  ]
+}

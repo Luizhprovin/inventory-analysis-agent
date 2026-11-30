@@ -17,6 +17,7 @@ const stockLabels = {
 const stepLabels = {
   interpretar: "Interpretou a pergunta",
   consultar: "Consultou a API de estoque",
+  listar: "Consultou e filtrou o catálogo",
   responder_produto: "Preparou a resposta da consulta",
   responder_conceito: "Respondeu à pergunta conceitual",
   responder_sem_consulta: "Respondeu sem consultar a API",
@@ -67,7 +68,8 @@ function productDetails(result) {
   const section = detailSection("Produto");
   const product = result.produto;
   if (!product) {
-    const message = result.acao === "consultar" ? "Nenhum produto retornado." : "Sem consulta de produto.";
+    const consulted = result.acao === "consultar" || result.acao === "variacao";
+    const message = consulted ? "Nenhum produto retornado." : "Sem consulta de produto.";
     section.append(element("p", message));
     return section;
   }
@@ -85,6 +87,34 @@ function productDetails(result) {
     metrics,
     element("p", "Fonte: API de estoque do professor"),
   );
+  return section;
+}
+
+function catalogDetails(result) {
+  const section = detailSection("Resultados do catálogo");
+  if (result.total_resultados == null) {
+    section.append(element("p", "Nenhum dado disponível para esta consulta."));
+    return section;
+  }
+
+  const total = result.total_resultados;
+  const shown = result.resultados.length;
+  const count = total === shown ? `${total} ${total === 1 ? "resultado" : "resultados"}` : `${shown} de ${total} resultados`;
+  section.append(element("p", count));
+  if (shown === 0) return section;
+
+  const list = element("ul", undefined, "catalog-results");
+  for (const { produto: product, situacao } of result.resultados) {
+    const row = document.createElement("li");
+    row.append(
+      element("span", stockLabels[situacao], `tag ${situacao}`),
+      element("strong", product.nome),
+      element("p", `${product.codigo} · ${product.categoria}`),
+      element("p", `${product.quantidade_atual} ${product.unidade} em estoque · Mínimo ${product.estoque_minimo}`),
+    );
+    list.append(row);
+  }
+  section.append(list);
   return section;
 }
 
@@ -107,7 +137,8 @@ function showResult(result) {
   const steps = element("ol", undefined, "steps");
   for (const step of result.etapas) steps.append(element("li", stepLabels[step] ?? step));
   section.append(steps);
-  details.replaceChildren(productDetails(result), automationDetails(result.automacao), section);
+  const inventory = result.acao === "listar" ? catalogDetails(result) : productDetails(result);
+  details.replaceChildren(inventory, automationDetails(result.automacao), section);
 }
 
 function showEmptyDetails(text) {
@@ -135,7 +166,8 @@ async function ask(rawQuestion) {
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const result = await response.json();
-    if (result.acao === "consultar") previousProductCode = result.produto?.codigo ?? null;
+    if (result.produto) previousProductCode = result.produto.codigo;
+    else if (result.acao === "consultar") previousProductCode = null;
     showResult(result);
     addMessage("Agente", result.resposta, result.acao === "erro" ? "error" : "agent");
   } catch (error) {

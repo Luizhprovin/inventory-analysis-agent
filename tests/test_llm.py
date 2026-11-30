@@ -12,6 +12,7 @@ def test_planejador_valida_decisao_estruturada() -> None:
         assert request.url.path == "/api/chat"
         assert payload["format"]["properties"]["acao"]["enum"] == [
             "consultar",
+            "listar",
             "retomar",
             "conceito",
             "esclarecer",

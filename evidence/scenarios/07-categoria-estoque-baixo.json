@@ -1,0 +1,26 @@
+{
+  "pergunta": "Quais itens de papelaria estão com estoque baixo?",
+  "resposta": "Encontrei 1 produto com estoque baixo na busca por “papelaria”.\n• Papel sulfite A4 (PRD-005) — 30 pacotes em estoque, mínimo de 30.",
+  "acao": "listar",
+  "produto": null,
+  "situacao": null,
+  "automacao": null,
+  "resultados": [
+    {
+      "produto": {
+        "codigo": "PRD-005",
+        "nome": "Papel sulfite A4",
+        "categoria": "Papelaria",
+        "quantidade_atual": 30,
+        "estoque_minimo": 30,
+        "unidade": "pct"
+      },
+      "situacao": "baixo"
+    }
+  ],
+  "total_resultados": 1,
+  "etapas": [
+    "interpretar",
+    "listar"
+  ]
+}

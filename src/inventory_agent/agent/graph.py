@@ -2,7 +2,7 @@ from langgraph.graph import END, START, StateGraph
 
 from ..inventory.api import CODIGO_PRODUTO
 from .nodes import InventoryNodes, Planner, Publisher, StockReader
-from .state import AgentResult, AgentState
+from .state import AgentResult, AgentState, CatalogEntry
 
 
 class InventoryAgent:
@@ -16,6 +16,7 @@ class InventoryAgent:
         graph = StateGraph(AgentState)
         graph.add_node("interpretar", nodes.interpretar)
         graph.add_node("consultar", nodes.consultar)
+        graph.add_node("listar", nodes.listar)
         graph.add_node("responder_produto", nodes.responder_produto)
         graph.add_node("responder_conceito", nodes.responder_conceito)
         graph.add_node("responder_sem_consulta", nodes.responder_sem_consulta)
@@ -26,6 +27,7 @@ class InventoryAgent:
             nodes.rota,
             {
                 "consultar": "consultar",
+                "listar": "listar",
                 "conceito": "responder_conceito",
                 "outro": "responder_sem_consulta",
             },
@@ -37,6 +39,7 @@ class InventoryAgent:
             {"publicar": "publicar", "encerrar": END},
         )
         graph.add_edge("publicar", END)
+        graph.add_edge("listar", END)
         graph.add_edge("responder_conceito", END)
         graph.add_edge("responder_sem_consulta", END)
         self.graph = graph.compile()
@@ -52,12 +55,20 @@ class InventoryAgent:
             initial["codigo_anterior"] = previous_product_code
         state = self.graph.invoke(initial)
         decision = state.get("decisao")
+        action = decision.acao if decision else "erro"
+        if "medida_variante" in state:
+            action = "variacao"
         return AgentResult(
             pergunta=question,
             resposta=state["resposta"],
-            acao=decision.acao if decision else "erro",
+            acao=action,
             produto=state.get("produto"),
             situacao=state.get("situacao"),
             automacao=state.get("automacao"),
+            resultados=[
+                CatalogEntry(produto=product, situacao=product.situacao)
+                for product in state.get("resultados", [])
+            ],
+            total_resultados=state.get("total_resultados"),
             etapas=state.get("etapas", []),
         )
