@@ -7,7 +7,14 @@ const messages = document.querySelector("#messages");
 const welcome = document.querySelector("#welcome");
 const pending = document.querySelector("#pending");
 const details = document.querySelector("#details");
+const inspector = document.querySelector("#details-panel");
+const inspectorQuestion = document.querySelector("#inspector-question");
+const detailsLink = document.querySelector("#details-link");
+const historyList = document.querySelector("#history");
+const emptyHistory = document.querySelector("#empty-history");
 const shortcuts = document.querySelectorAll("[data-question]");
+const turns = [];
+const welcomeDetails = details.textContent.trim();
 
 const stockLabels = {
   disponivel: "Disponível",
@@ -27,6 +34,7 @@ const priorities = { alta: "Prioridade alta", critica: "Prioridade crítica" };
 let busy = false;
 let previousProductCode = null;
 let previousCatalogTerm = null;
+let selectedTurn = null;
 
 function element(tag, text, className) {
   const item = document.createElement(tag);
@@ -37,20 +45,56 @@ function element(tag, text, className) {
 
 function syncControls() {
   send.disabled = busy || !input.value.trim();
-  reset.disabled = busy || messages.childElementCount === 0;
+  reset.disabled = busy || (turns.length === 0 && !input.value);
   input.readOnly = busy;
   pending.hidden = !busy;
   for (const shortcut of shortcuts) shortcut.disabled = busy;
+  for (const turn of turns) turn.button.disabled = busy;
 }
 
 function scrollToLatest() {
   transcript.scrollTop = transcript.scrollHeight;
 }
 
-function addMessage(author, text, variant) {
+function addMessage(turn, author, text, variant) {
   const message = element("article", undefined, `message ${variant}`);
   message.append(element("h3", author), element("p", text));
-  messages.append(message);
+  turn.node.append(message);
+}
+
+function startTurn(question) {
+  const node = element("div", undefined, "turn");
+  const button = element("button", question, "history-button");
+  button.type = "button";
+  button.title = question;
+  button.setAttribute("aria-controls", "details-panel");
+  const turn = { question, node, button, result: null };
+  button.addEventListener("click", () => {
+    selectTurn(turn);
+    turn.node.scrollIntoView({ block: "nearest" });
+  });
+  const item = document.createElement("li");
+  item.append(button);
+  historyList.prepend(item);
+  emptyHistory.hidden = true;
+  messages.append(node);
+  turns.push(turn);
+  addMessage(turn, "Você", question, "user");
+  return turn;
+}
+
+function selectTurn(turn) {
+  selectedTurn?.button.removeAttribute("aria-current");
+  selectedTurn?.node.classList.remove("selected");
+  selectedTurn = turn;
+  turn.button.setAttribute("aria-current", "true");
+  turn.node.classList.add("selected");
+  inspectorQuestion.textContent = turn.question;
+  inspectorQuestion.hidden = false;
+  detailsLink.hidden = !turn.result;
+  if (turn.result) showResult(turn.result);
+  else showEmptyDetails(busy ? "Analisando a pergunta…" : "Consulta sem resultado disponível.");
+  inspector.scrollTop = 0;
 }
 
 function detailSection(title) {
@@ -84,11 +128,28 @@ function productDetails(result) {
   );
   section.append(
     element("p", product.nome, "product-name"),
-    element("p", `${product.codigo} · ${product.categoria}`),
+    element("p", `${product.codigo} · ${product.categoria}`, "product-meta"),
     metrics,
-    element("p", "Fonte: API de estoque do professor"),
+    stockComparison(product, result.situacao),
+    element("p", "Dados da API de estoque", "source"),
   );
   return section;
+}
+
+function stockComparison(product, status) {
+  const quantity = product.quantidade_atual;
+  const minimum = product.estoque_minimo;
+  const scale = Math.max(quantity, minimum, 1);
+  const comparison = element("div", undefined, "stock-comparison");
+  const label = minimum === quantity ? "No nível mínimo"
+    : quantity > minimum ? `${quantity - minimum} ${product.unidade} acima do mínimo`
+      : `${minimum - quantity} ${product.unidade} abaixo do mínimo`;
+  const track = element("div", undefined, `stock-track ${status ?? ""}`);
+  track.setAttribute("aria-hidden", "true");
+  track.style.setProperty("--stock-fill", `${quantity / scale * 100}%`);
+  track.style.setProperty("--stock-min", `${minimum / scale * 100}%`);
+  comparison.append(track, element("p", label));
+  return comparison;
 }
 
 function catalogDetails(result) {
@@ -107,12 +168,24 @@ function catalogDetails(result) {
   const list = element("ul", undefined, "catalog-results");
   for (const { produto: product, situacao } of result.resultados) {
     const row = document.createElement("li");
-    row.append(
+    const button = element("button", undefined, "catalog-product");
+    button.type = "button";
+    button.setAttribute("aria-label", `Consultar ${product.nome} (${product.codigo})`);
+    button.addEventListener("click", () => {
+      if (busy) return;
+      document.querySelector(".conversation").scrollIntoView({ block: "start" });
+      ask(`Qual a situação do ${product.codigo}?`);
+    });
+    const heading = element("span", undefined, "catalog-heading");
+    heading.append(element("strong", product.nome), element("span", "↗", "catalog-arrow"));
+    heading.lastElementChild.setAttribute("aria-hidden", "true");
+    button.append(
+      heading,
       element("span", stockLabels[situacao], `tag ${situacao}`),
-      element("strong", product.nome),
-      element("p", `${product.codigo} · ${product.categoria}`),
-      element("p", `${product.quantidade_atual} ${product.unidade} em estoque · Mínimo ${product.estoque_minimo}`),
+      element("span", `${product.codigo} · ${product.categoria}`, "catalog-line"),
+      element("span", `${product.quantidade_atual} ${product.unidade} em estoque · Mínimo ${product.estoque_minimo}`, "catalog-line"),
     );
+    row.append(button);
     list.append(row);
   }
   section.append(list);
@@ -126,18 +199,21 @@ function automationDetails(automation) {
     return section;
   }
   const label = automation.entregue ? priorities[automation.prioridade] ?? "Sem alerta" : "Falha no envio";
+  const style = !automation.entregue ? "error"
+    : automation.prioridade === "critica" ? "esgotado"
+      : automation.prioridade === "alta" ? "baixo" : "ok";
   section.append(
-    element("span", label, automation.entregue ? "tag ok" : "tag error"),
+    element("span", label, `tag ${style}`),
     element("p", automation.mensagem ?? automation.erro ?? "Sem mensagem do n8n."),
   );
   return section;
 }
 
 function showResult(result) {
-  const section = detailSection("Etapas executadas");
+  const section = element("details", undefined, "detail-section execution");
   const steps = element("ol", undefined, "steps");
   for (const step of result.etapas) steps.append(element("li", stepLabels[step] ?? step));
-  section.append(steps);
+  section.append(element("summary", "Etapas executadas"), steps);
   const inventory = result.acao === "listar" ? catalogDetails(result) : productDetails(result);
   details.replaceChildren(inventory, automationDetails(result.automacao), section);
 }
@@ -153,8 +229,8 @@ async function ask(rawQuestion) {
   busy = true;
   welcome.hidden = true;
   input.value = "";
-  addMessage("Você", question, "user");
-  showEmptyDetails("Analisando a pergunta…");
+  const turn = startTurn(question);
+  selectTurn(turn);
   syncControls();
   scrollToLatest();
 
@@ -181,15 +257,16 @@ async function ask(rawQuestion) {
       previousProductCode = null;
       previousCatalogTerm = null;
     }
-    showResult(result);
-    addMessage("Agente", result.resposta, result.acao === "erro" ? "error" : "agent");
+    turn.result = result;
+    selectTurn(turn);
+    addMessage(turn, "Agente", result.resposta, result.acao === "erro" ? "error" : "agent");
   } catch (error) {
     const message = error.name === "TimeoutError"
       ? "O agente demorou para responder. Tente novamente."
       : "Não foi possível obter a resposta. Confira se a interface local está em execução e tente de novo.";
     input.value = question;
     showEmptyDetails("Nenhum resultado disponível para esta tentativa.");
-    addMessage("Agente", message, "error");
+    addMessage(turn, "Agente", message, "error");
   } finally {
     busy = false;
     syncControls();
@@ -213,10 +290,16 @@ for (const shortcut of shortcuts) {
 reset.addEventListener("click", () => {
   previousProductCode = null;
   previousCatalogTerm = null;
+  selectedTurn = null;
+  turns.length = 0;
+  historyList.replaceChildren();
+  emptyHistory.hidden = false;
   messages.replaceChildren();
   input.value = "";
   welcome.hidden = false;
-  showEmptyDetails("Os dados da próxima consulta aparecerão aqui.");
+  inspectorQuestion.hidden = true;
+  detailsLink.hidden = true;
+  showEmptyDetails(welcomeDetails);
   syncControls();
   input.focus();
 });

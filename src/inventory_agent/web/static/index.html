@@ -3,58 +3,69 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#172633">
-    <title>Agente de estoque</title>
+    <meta name="theme-color" content="#132822">
+    <title>Assistente de estoque</title>
     <link rel="stylesheet" href="/assets/styles.css">
     <script src="/assets/app.js" defer></script>
   </head>
   <body>
+    <a class="skip-link" href="#page-title">Ir para a conversa</a>
     <div class="workspace">
-      <aside class="sidebar" aria-label="Consultas rápidas">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true"></span>
-          <span>Estoque<small>Assistente de consulta</small></span>
-        </div>
-        <div class="shortcuts">
-          <h2>Consultas de exemplo</h2>
-          <button type="button" data-question="Qual a situação do PRD-001?">
-            <span><strong>Consultar produto</strong><small>PRD-001</small></span>
-            <span class="shortcut-arrow" aria-hidden="true">↗</span>
-          </button>
-          <button type="button" data-question="Qual a situação do PRD-999?">
-            <span><strong>Produto inexistente</strong><small>PRD-999</small></span>
-            <span class="shortcut-arrow" aria-hidden="true">↗</span>
-          </button>
-          <button type="button" data-question="O que é estoque mínimo?">
-            <span><strong>Estoque mínimo</strong><small>Pergunta conceitual</small></span>
-            <span class="shortcut-arrow" aria-hidden="true">↗</span>
-          </button>
-          <button type="button" data-question="Quais produtos estão com estoque baixo?">
-            <span><strong>Estoque baixo</strong><small>Filtrar catálogo</small></span>
-            <span class="shortcut-arrow" aria-hidden="true">↗</span>
+      <aside class="sidebar" aria-label="Sessão de consultas">
+        <div class="session-top">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span>Estoque<small>Consulta interna</small></span>
+          </div>
+          <button type="button" id="reset" class="reset" disabled>
+            <span aria-hidden="true">+</span> Nova conversa
           </button>
         </div>
+        <section class="session" aria-labelledby="history-title">
+          <h2 id="history-title">Nesta conversa</h2>
+          <p id="empty-history">As consultas desta sessão aparecem aqui.</p>
+          <ol id="history" class="history-list"></ol>
+        </section>
         <p class="read-only"><span aria-hidden="true"></span> Acesso de leitura ao estoque</p>
       </aside>
 
       <main class="conversation" aria-labelledby="page-title">
         <header class="conversation-header">
-          <div>
-            <h1 id="page-title">Agente de estoque</h1>
-            <p>Busque produtos por código, nome, categoria ou situação.</p>
-          </div>
-          <button type="button" id="reset" class="reset" disabled>Limpar conversa</button>
+          <h1 id="page-title" tabindex="-1">Assistente de estoque</h1>
+          <a href="#details-panel" id="details-link" class="details-link" hidden>Ver detalhes ↓</a>
         </header>
 
         <div class="transcript" id="transcript">
           <section id="welcome" class="welcome" aria-labelledby="welcome-title">
-            <span class="welcome-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="welcome-mark brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <h2 id="welcome-title">O que você quer consultar?</h2>
-            <p>Digite uma pergunta sobre um produto ou use uma das consultas de exemplo.</p>
+            <p>Busque um produto, compare o saldo com o mínimo ou confira uma lista do catálogo.</p>
+            <div class="shortcuts" aria-label="Consultas de exemplo">
+              <button type="button" data-question="Qual a situação do PRD-001?">
+                <span class="shortcut-icon" aria-hidden="true">#</span>
+                <span><strong>Consultar produto</strong><small>Situação do PRD-001</small></span>
+                <span class="shortcut-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button type="button" data-question="Quais produtos estão com estoque baixo?">
+                <span class="shortcut-icon shortcut-low" aria-hidden="true">↓</span>
+                <span><strong>Estoque baixo</strong><small>Itens que precisam de atenção</small></span>
+                <span class="shortcut-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button type="button" data-question="Quais produtos estão esgotados?">
+                <span class="shortcut-icon shortcut-empty" aria-hidden="true">0</span>
+                <span><strong>Produtos esgotados</strong><small>Itens com saldo zerado</small></span>
+                <span class="shortcut-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button type="button" data-question="O que é estoque mínimo?">
+                <span class="shortcut-icon shortcut-help" aria-hidden="true">?</span>
+                <span><strong>Estoque mínimo</strong><small>Entender o conceito</small></span>
+                <span class="shortcut-arrow" aria-hidden="true">↗</span>
+              </button>
+            </div>
           </section>
           <div id="messages" class="messages" role="log" aria-label="Conversa com o agente"></div>
           <p id="pending" class="pending" role="status" hidden>
-            <span class="pending-dot" aria-hidden="true"></span> O agente está analisando a pergunta…
+            <span class="pending-dot" aria-hidden="true"></span> Analisando a pergunta…
           </p>
         </div>
 
@@ -62,20 +73,23 @@
           <label class="sr-only" for="question">Pergunta sobre estoque</label>
           <div class="input-box">
             <textarea id="question" name="pergunta" rows="2" maxlength="1000" required
-              placeholder="Ex.: Quantas unidades do PRD-001 estão disponíveis?"></textarea>
+              placeholder="Pergunte pelo nome, código ou categoria…"></textarea>
             <button type="submit" id="send">Enviar <span aria-hidden="true">↑</span></button>
           </div>
-          <p>Depois de buscar um produto ou categoria, você pode pedir outra variante.</p>
+          <p>Você pode continuar a busca pedindo outra variante, como “Tem de 50 polegadas?”.</p>
         </form>
       </main>
 
-      <aside class="inspector" aria-labelledby="inspector-title">
+      <aside id="details-panel" class="inspector" aria-labelledby="inspector-title" tabindex="-1">
         <header class="inspector-header">
-          <h2 id="inspector-title">Última consulta</h2>
-          <p>Dados, automação e etapas</p>
+          <div>
+            <h2 id="inspector-title">Detalhes da consulta</h2>
+            <p id="inspector-question" hidden></p>
+          </div>
+          <a href="#page-title" class="back-link">Voltar ao chat ↑</a>
         </header>
         <div id="details" class="details">
-          <p class="empty-details">Os dados da próxima consulta aparecerão aqui.</p>
+          <p class="empty-details">Faça uma consulta para ver os dados do produto, o resultado da busca e o retorno do n8n.</p>
         </div>
       </aside>
     </div>

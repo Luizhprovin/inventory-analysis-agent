@@ -106,6 +106,8 @@ Com os serviços dos passos anteriores em execução, inicie a interface na past
 
 Abra `http://127.0.0.1:8080`. A tela mostra os dados de cada produto ou o conjunto de resultados, além do retorno do n8n quando houver. Use `--port 8088` se a porta padrão já estiver ocupada.
 
+Selecione uma pergunta em **Nesta conversa** para rever seus dados no painel. Os produtos da lista de resultados podem ser abertos pelo código. **Nova conversa** limpa o histórico e o contexto da sessão.
+
 A conversa fica na aba atual e é apagada quando a página é recarregada. Depois de uma consulta individual, você pode perguntar “E qual é o mínimo dele?”. Depois de buscar um produto ou categoria, também pode pedir uma variante como “Tem de 50 pol.?” ou “Tem com fio?”. O agente consulta o catálogo atual e distingue uma variante ausente de um produto cadastrado e esgotado. Quando a medida ou característica pedida não aparece, a resposta pode indicar outras opções cadastradas na mesma busca. O modo interativo do Terminal também aceita essas perguntas.
 
 Uma consulta coletiva pode combinar categoria e situação. Por exemplo, “Quais itens de papelaria estão com estoque baixo?” filtra os itens da categoria e mostra quantidade, mínimo e situação no painel. A lista exibe até 20 itens e informa o total. A automação n8n roda em consultas que retornam um produto individual.
@@ -129,7 +131,3 @@ Os testes usam respostas HTTP simuladas para verificar validação, falhas, rota
 - O workflow n8n produz um alerta verificável no retorno do webhook; ele não envia e-mails nem altera o estoque.
 - O agente opera em modo de leitura. Cadastro e alterações ficam fora do fluxo e exigiriam autorização humana e um processo próprio.
 - URLs e configurações ficam no `.env`, que não é versionado. Os clientes HTTP têm tempo limite, e o grafo tem caminhos finitos até `END`.
-
-## Vídeo demonstrativo
-
-Link a adicionar após a gravação da demonstração de até cinco minutos.
