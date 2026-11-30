@@ -169,6 +169,48 @@ def test_variante_exige_mesma_familia_e_medida_do_catalogo() -> None:
     assert result.produto.codigo == "PRD-003"
 
 
+def test_lista_mantem_familia_para_variantes_ausentes_e_esgotadas() -> None:
+    monitor = {**PRODUCT, "nome": "Monitor 24 polegadas", "categoria": "Monitores"}
+    sold_out = {
+        **monitor,
+        "nome": "Monitor 32 polegadas",
+        "codigo": "PRD-002",
+        "quantidade_atual": 0,
+    }
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/produtos"
+        return httpx.Response(200, json={"total": 2, "produtos": [monitor, sold_out]})
+
+    with StockAPIClient(transport=httpx.MockTransport(respond)) as api:
+        agent = InventoryAgent(
+            Planner(Decision(acao="listar", referencia="tipos de monitores")), api
+        )
+        listing = agent.ask("Quais tipos de monitores existem?")
+        absent = agent.ask("tem de 50 polegas?", previous_catalog_term=listing.termo_catalogo)
+        empty = agent.ask("tem de 32 polegadas?", previous_catalog_term=listing.termo_catalogo)
+
+    assert listing.total_resultados == 2
+    assert absent.acao == "variacao" and absent.produto is None
+    assert "50 polegadas" in absent.resposta and "Monitor 24 polegadas" in absent.resposta
+    assert empty.produto is not None and empty.produto.codigo == "PRD-002"
+    assert empty.situacao == "esgotado"
+
+
+def test_variante_de_conexao_preserva_a_diferenca_entre_com_e_sem_fio() -> None:
+    wired = {**PRODUCT, "codigo": "PRD-002", "nome": "Mouse com fio"}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/produtos"
+        return httpx.Response(200, json={"total": 2, "produtos": [PRODUCT, wired]})
+
+    with StockAPIClient(transport=httpx.MockTransport(respond)) as api:
+        agent = InventoryAgent(Planner(Decision(acao="variacao", referencia="fio")), api)
+        result = agent.ask("Tem com fio?", previous_product_code="PRD-001")
+
+    assert result.produto is not None and result.produto.codigo == "PRD-002"
+
+
 def test_lista_filtra_categoria_e_situacao_sem_acionar_automacao() -> None:
     low = {**PRODUCT, "categoria": "Papelaria"}
     sold_out = {**low, "codigo": "PRD-002", "quantidade_atual": 0}

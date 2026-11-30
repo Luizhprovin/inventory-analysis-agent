@@ -106,9 +106,9 @@ Com os serviços dos passos anteriores em execução, inicie a interface na past
 
 Abra `http://127.0.0.1:8080`. A tela mostra os dados de cada produto ou o conjunto de resultados, além do retorno do n8n quando houver. Use `--port 8088` se a porta padrão já estiver ocupada.
 
-A conversa fica na aba atual e é apagada quando a página é recarregada. Você pode perguntar “E qual é o mínimo dele?” depois de uma consulta ou “E de 50 pol.?” depois de consultar um monitor. O agente usa o último produto encontrado para buscar novamente o item ou procurar uma variante da mesma família. O modo interativo do Terminal também aceita essas perguntas. A interface usa o mesmo `.env` e é servida apenas no computador local.
+A conversa fica na aba atual e é apagada quando a página é recarregada. Depois de uma consulta individual, você pode perguntar “E qual é o mínimo dele?”. Depois de buscar um produto ou categoria, também pode pedir uma variante como “Tem de 50 pol.?” ou “Tem com fio?”. O agente consulta o catálogo atual e distingue uma variante ausente de um produto cadastrado e esgotado. Quando a medida ou característica pedida não aparece, a resposta pode indicar outras opções cadastradas na mesma busca. O modo interativo do Terminal também aceita essas perguntas.
 
-Uma consulta coletiva pode combinar categoria e situação. Por exemplo, “Quais itens de papelaria estão com estoque baixo?” filtra os itens da categoria e mostra quantidade, mínimo e situação no painel. A lista exibe até oito itens e informa o total. A automação n8n roda em consultas que retornam um produto individual.
+Uma consulta coletiva pode combinar categoria e situação. Por exemplo, “Quais itens de papelaria estão com estoque baixo?” filtra os itens da categoria e mostra quantidade, mínimo e situação no painel. A lista exibe até 20 itens e informa o total. A automação n8n roda em consultas que retornam um produto individual.
 
 ## Verificação
 

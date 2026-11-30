@@ -1,6 +1,6 @@
 import re
 
-from ..inventory.catalog import StockFilter
+from ..inventory.catalog import StockFilter, variant_description
 from ..inventory.models import InventoryStatus, Product
 from .planner import AnswerFocus
 
@@ -82,10 +82,15 @@ def catalog_answer(
     scope = f" na busca por “{term}”" if term else ""
     condition = f" {_FILTER_PHRASES[stock_filter]}" if stock_filter else ""
     if total == 0:
-        return f"Não encontrei produtos{condition}{scope}."
+        return f"Não encontrei produtos{condition}{scope} no catálogo atual."
 
-    count = "1 produto" if total == 1 else f"{total} produtos"
-    lines = [f"Encontrei {count}{condition}{scope}."]
+    if total == 1:
+        product = products[0]
+        item = f"{product.nome} ({product.codigo})"
+        intro = f"No catálogo atual, {item} é o único item que corresponde à sua pergunta."
+        return f"{intro} {_stock_summary(product)}"
+
+    lines = [f"No catálogo atual, encontrei {total} produtos{condition}{scope}."]
     if total > len(products):
         lines.append(f"Aqui estão os primeiros {len(products)}. Você pode filtrar por categoria.")
     lines.extend(
@@ -93,5 +98,33 @@ def catalog_answer(
         f"{_amount(product.quantidade_atual, product.unidade)} em estoque, "
         f"mínimo de {product.estoque_minimo}."
         for product in products
+    )
+    return "\n".join(lines)
+
+
+def _stock_summary(product: Product) -> str:
+    minimum = _amount(product.estoque_minimo, product.unidade)
+    if product.quantidade_atual == 0:
+        return f"O produto está cadastrado e esgotado. O mínimo é de {minimum}."
+    quantity = _amount(product.quantidade_atual, product.unidade)
+    return f"Há {quantity} em estoque. O mínimo é de {minimum}."
+
+
+def missing_variant_answer(family: str, characteristic: str, options: list[Product]) -> str:
+    intro = f"Não encontrei {family} {variant_description(characteristic)} no catálogo atual."
+    if not options:
+        return intro
+
+    available = sorted(options, key=lambda product: product.quantidade_atual == 0)
+    if len(available) == 1:
+        product = available[0]
+        return (
+            f"{intro} A opção cadastrada é {product.nome} ({product.codigo}). "
+            f"{_stock_summary(product)}"
+        )
+    lines = [intro, "Estas são algumas opções cadastradas nessa busca."]
+    lines.extend(
+        f"• {product.nome} ({product.codigo}). {_stock_summary(product)}"
+        for product in available[:3]
     )
     return "\n".join(lines)

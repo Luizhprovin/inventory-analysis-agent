@@ -11,6 +11,7 @@ StockFilter = Literal[
 _UNITS = {
     "pol": "polegadas",
     "polegada": "polegadas",
+    "polegas": "polegadas",
     "m": "metros",
     "metro": "metros",
     "cm": "centimetros",
@@ -20,8 +21,28 @@ _UNITS = {
 }
 _SIZE_PATTERN = r"[0-9]+ (?:polegadas|metros|centimetros|milimetros|gb|tb)"
 _SIZE = re.compile(rf"\b{_SIZE_PATTERN}\b")
-_SIZE_QUESTION = re.compile(rf"(?:e )?(?:(?:um|uma|o|a) )?(?:(?:de|com) )?({_SIZE_PATTERN})")
-_GENERIC_TERMS = {"categoria", "catalogo", "produto", "produtos", "item", "itens", "todos", "todas"}
+_SIZE_QUESTION = re.compile(
+    rf"(?:e )?(?:(?:tem|ha|existe) )?(?:(?:um|uma|o|a) )?"
+    rf"(?:(?:modelo|versao) )?(?:(?:de|com) )?({_SIZE_PATTERN})"
+)
+_GENERIC_TERMS = {
+    "categoria",
+    "catalogo",
+    "produto",
+    "produtos",
+    "item",
+    "itens",
+    "todos",
+    "todas",
+    "tipo",
+    "tipos",
+    "modelo",
+    "modelos",
+    "versao",
+    "versoes",
+    "variante",
+    "variantes",
+}
 
 
 class CatalogLookupError(Exception):
@@ -53,14 +74,47 @@ def size_followup(question: str) -> str | None:
     return match[1] if match else None
 
 
-def find_by_name(products: list[Product], reference: str) -> list[Product]:
+def requested_size(text: str) -> str | None:
+    sizes = set(_SIZE.findall(_name(text)))
+    return next(iter(sizes)) if len(sizes) == 1 else None
+
+
+def without_size(reference: str) -> str:
+    return " ".join(_SIZE.sub("", _name(reference)).split())
+
+
+def find_by_name(
+    products: list[Product], reference: str, *, size: str | None = None
+) -> list[Product]:
     query = _name(reference)
-    exact = [product for product in products if _name(product.nome) == query]
-    return exact or [product for product in products if _contains(_name(product.nome), query)]
+    candidates = [product for product in products if not size or matches_variant(product, size)]
+    exact = [product for product in candidates if _name(product.nome) == query]
+    return exact or [product for product in candidates if _matches_name(_name(product.nome), query)]
+
+
+def _matches_name(name: str, reference: str) -> bool:
+    requested_sizes = set(_SIZE.findall(reference))
+    if not requested_sizes <= set(_SIZE.findall(name)):
+        return False
+    if _contains(name, reference):
+        return True
+    if any(marker in reference.split() for marker in ("com", "sem")):
+        return False
+    terms = _terms(reference)
+    return bool(terms) and terms <= _terms(name)
 
 
 def _family(name: str) -> str:
-    return " ".join(_SIZE.sub("", _name(name)).split())
+    words = _SIZE.sub("", _name(name)).split()
+    if not words:
+        return _name(name)
+    if words[:2] == ["pen", "drive"]:
+        return "pen drive"
+    if words[:2] == ["cabo", "de"]:
+        return " ".join(words[:3])
+    if words[0] == "cabo" and len(words) > 1 and words[1] not in {"com", "sem"}:
+        return " ".join(words[:2])
+    return words[0]
 
 
 def size_label(size: str) -> str:
@@ -69,26 +123,44 @@ def size_label(size: str) -> str:
     return f"{quantity} {labels.get(unit, unit)}"
 
 
-def find_size_variant(products: list[Product], previous_code: str, size: str) -> list[Product]:
-    previous = next((product for product in products if product.codigo == previous_code), None)
-    if previous is None:
-        raise CatalogLookupError("O produto anterior saiu do catálogo. Qual item você procura?")
+def variant_scope(
+    products: list[Product], previous_code: str | None, previous_term: str | None
+) -> tuple[str, list[Product]]:
+    if previous_code:
+        previous = next((product for product in products if product.codigo == previous_code), None)
+        if previous is None:
+            raise CatalogLookupError(
+                "O produto anterior não aparece no catálogo atual. Qual item você procura?"
+            )
+        family = _family(previous.nome)
+        return family, [
+            product
+            for product in products
+            if _normalize(product.categoria) == _normalize(previous.categoria)
+            and _family(product.nome) == family
+        ]
+    if previous_term:
+        options = filter_catalog(products, previous_term, None)
+        families = {_family(product.nome) for product in options}
+        label = next(iter(families)) if len(families) == 1 else previous_term
+        return label, options
+    raise CatalogLookupError("De qual produto ou categoria você quer consultar essa variante?")
 
-    family = _family(previous.nome)
-    category = _normalize(previous.categoria)
-    matches = [
-        product
-        for product in products
-        if _normalize(product.categoria) == category
-        and _contains(_family(product.nome), family)
-        and size in _SIZE.findall(_name(product.nome))
-    ]
-    if not matches:
-        raise CatalogLookupError(
-            f"Não encontrei {family} de {size_label(size)} no catálogo. "
-            f"A consulta anterior foi sobre {previous.nome} ({previous.codigo})."
-        )
-    return matches
+
+def matches_variant(product: Product, characteristic: str) -> bool:
+    name = _name(product.nome)
+    qualifier = _name(characteristic)
+    if _SIZE.fullmatch(qualifier):
+        return qualifier in _SIZE.findall(name)
+    return _matches_name(name, qualifier)
+
+
+def variant_description(characteristic: str) -> str:
+    if _SIZE.fullmatch(characteristic):
+        return f"de {size_label(characteristic)}"
+    if characteristic.startswith(("com ", "sem ")):
+        return characteristic
+    return f"com a característica “{characteristic}”"
 
 
 def _singular(token: str) -> str:
@@ -110,6 +182,16 @@ def _terms(text: str) -> set[str]:
 def grounded_term(question: str, term: str | None) -> str | None:
     if term and _terms(term) and _terms(term) <= _terms(question):
         return term
+    return None
+
+
+def grounded_variant(question: str, term: str | None) -> str | None:
+    normalized = _normalize(question)
+    for characteristic in ("com fio", "sem fio"):
+        if _contains(normalized, characteristic):
+            return characteristic
+    if term and grounded_term(question, term):
+        return re.sub(r"^(?:em |de |com )", "", _name(term)) or None
     return None
 
 

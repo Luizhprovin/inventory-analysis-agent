@@ -24,10 +24,20 @@ class Question(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
     ]
     codigo_anterior: Annotated[str, StringConstraints(pattern=r"^PRD-[0-9]{3}$")] | None = None
+    termo_anterior: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+        | None
+    ) = None
 
 
 class Agent(Protocol):
-    def ask(self, question: str, *, previous_product_code: str | None = None) -> AgentResult: ...
+    def ask(
+        self,
+        question: str,
+        *,
+        previous_product_code: str | None = None,
+        previous_catalog_term: str | None = None,
+    ) -> AgentResult: ...
 
 
 def create_app(agent_factory: Callable[[], AbstractContextManager[Agent]] = open_agent) -> FastAPI:
@@ -54,7 +64,11 @@ def create_app(agent_factory: Callable[[], AbstractContextManager[Agent]] = open
     @app.post("/api/consultas", response_model=AgentResult)
     def consult(question: Question, request: Request) -> AgentResult:
         agent: Agent = request.app.state.agent
-        return agent.ask(question.pergunta, previous_product_code=question.codigo_anterior)
+        return agent.ask(
+            question.pergunta,
+            previous_product_code=question.codigo_anterior,
+            previous_catalog_term=question.termo_anterior,
+        )
 
     return app
 

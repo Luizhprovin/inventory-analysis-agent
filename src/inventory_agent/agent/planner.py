@@ -10,7 +10,9 @@ AnswerFocus = Literal["situacao", "quantidade", "minimo", "reposicao"]
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    acao: Literal["consultar", "listar", "retomar", "conceito", "esclarecer", "fora_escopo"]
+    acao: Literal[
+        "consultar", "listar", "retomar", "variacao", "conceito", "esclarecer", "fora_escopo"
+    ]
     referencia: str | None = Field(default=None, max_length=120)
     foco: AnswerFocus = "situacao"
 
@@ -20,7 +22,7 @@ class Decision(BaseModel):
             self.referencia = self.referencia.strip() or None
         if self.acao == "consultar" and not self.referencia:
             raise ValueError("Uma consulta precisa identificar um produto.")
-        if self.acao not in {"consultar", "listar"}:
+        if self.acao not in {"consultar", "listar", "variacao"}:
             self.referencia = None
         return self
 
@@ -77,6 +79,8 @@ class OllamaPlanner:
             "Use JSON null em referencia se a consulta abranger todo o catálogo. "
             "Escolha retomar somente se a pergunta mencionar claramente o produto anterior "
             "ou pedir uma informação de estoque sobre ele. Em retomar, deixe referencia nula. "
+            "Escolha variacao se a pessoa pedir outra versão sem nomear um produto. Copie "
+            "em referencia a característica pedida, por exemplo com fio, azul ou Bluetooth. "
             "Em consultar ou retomar, use o foco quantidade se perguntarem quanto tem, "
             "minimo se perguntarem qual é o mínimo do produto, reposicao se perguntarem "
             "quanto falta para atingir o mínimo, ou situacao nos demais casos. "
@@ -91,6 +95,7 @@ class OllamaPlanner:
             "'Quais monitores temos?' => listar, monitores; "
             "'O que é estoque mínimo?' => conceito, mesmo após consultar um produto; "
             "'E qual é o mínimo dele?' => retomar, foco minimo; "
+            "'Tem com fio?' => variacao, com fio; 'E em preto?' => variacao, preto; "
             "'E quanto falta para chegar ao mínimo?' => retomar, foco reposicao; "
             "'Como está o estoque?' => esclarecer; "
             "'E se chover amanhã?' => fora_escopo. "

@@ -26,6 +26,7 @@ const stepLabels = {
 const priorities = { alta: "Prioridade alta", critica: "Prioridade crítica" };
 let busy = false;
 let previousProductCode = null;
+let previousCatalogTerm = null;
 
 function element(tag, text, className) {
   const item = document.createElement(tag);
@@ -161,13 +162,25 @@ async function ask(rawQuestion) {
     const response = await fetch("/api/consultas", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pergunta: question, codigo_anterior: previousProductCode }),
+      body: JSON.stringify({
+        pergunta: question,
+        codigo_anterior: previousProductCode,
+        termo_anterior: previousCatalogTerm,
+      }),
       signal: AbortSignal.timeout(255_000),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const result = await response.json();
-    if (result.produto) previousProductCode = result.produto.codigo;
-    else if (result.acao === "consultar") previousProductCode = null;
+    if (result.produto) {
+      previousProductCode = result.produto.codigo;
+      previousCatalogTerm = null;
+    } else if (result.acao === "listar") {
+      previousCatalogTerm = result.termo_catalogo ?? null;
+      previousProductCode = result.total_resultados === 1 ? result.resultados[0].produto.codigo : null;
+    } else if (result.acao === "consultar") {
+      previousProductCode = null;
+      previousCatalogTerm = null;
+    }
     showResult(result);
     addMessage("Agente", result.resposta, result.acao === "erro" ? "error" : "agent");
   } catch (error) {
@@ -199,6 +212,7 @@ for (const shortcut of shortcuts) {
 }
 reset.addEventListener("click", () => {
   previousProductCode = null;
+  previousCatalogTerm = null;
   messages.replaceChildren();
   input.value = "";
   welcome.hidden = false;

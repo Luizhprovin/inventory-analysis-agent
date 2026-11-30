@@ -50,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print("Consulta de estoque. Digite /sair para encerrar.")
                 previous_product_code = None
+                previous_catalog_term = None
                 while True:
                     try:
                         question = input("Pergunta: ").strip()
@@ -59,11 +60,24 @@ def main(argv: list[str] | None = None) -> int:
                     if question.casefold() == "/sair":
                         break
                     if question:
-                        result = agent.ask(question, previous_product_code=previous_product_code)
+                        result = agent.ask(
+                            question,
+                            previous_product_code=previous_product_code,
+                            previous_catalog_term=previous_catalog_term,
+                        )
                         if result.produto:
                             previous_product_code = result.produto.codigo
+                            previous_catalog_term = None
+                        elif result.acao == "listar":
+                            previous_catalog_term = result.termo_catalogo
+                            previous_product_code = (
+                                result.resultados[0].produto.codigo
+                                if result.total_resultados == 1
+                                else None
+                            )
                         elif result.acao == "consultar":
                             previous_product_code = None
+                            previous_catalog_term = None
                         _show_result(result, args.json)
     except ValueError as exc:
         print(f"Erro: {exc}", file=sys.stderr)

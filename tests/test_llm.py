@@ -14,6 +14,7 @@ def test_planejador_valida_decisao_estruturada() -> None:
             "consultar",
             "listar",
             "retomar",
+            "variacao",
             "conceito",
             "esclarecer",
             "fora_escopo",

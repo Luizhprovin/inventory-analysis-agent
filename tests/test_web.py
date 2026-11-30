@@ -8,9 +8,16 @@ from inventory_agent.web.app import create_app
 
 def test_consulta_web_encaminha_pergunta_e_retorna_etapas_do_agente():
     class ConceptAgent:
-        def ask(self, question: str, *, previous_product_code: str | None = None) -> AgentResult:
+        def ask(
+            self,
+            question: str,
+            *,
+            previous_product_code: str | None = None,
+            previous_catalog_term: str | None = None,
+        ) -> AgentResult:
             assert question == "O que é estoque mínimo?"
             assert previous_product_code == "PRD-001"
+            assert previous_catalog_term == "mouses"
             return AgentResult(
                 pergunta=question,
                 resposta="É o nível de referência para reposição.",
@@ -25,7 +32,11 @@ def test_consulta_web_encaminha_pergunta_e_retorna_etapas_do_agente():
     with TestClient(create_app(open_test_agent), base_url="http://localhost") as client:
         response = client.post(
             "/api/consultas",
-            json={"pergunta": " O que é estoque mínimo? ", "codigo_anterior": "PRD-001"},
+            json={
+                "pergunta": " O que é estoque mínimo? ",
+                "codigo_anterior": "PRD-001",
+                "termo_anterior": " mouses ",
+            },
         )
 
     assert response.status_code == 200

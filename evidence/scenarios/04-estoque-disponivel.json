@@ -22,6 +22,7 @@
   },
   "resultados": [],
   "total_resultados": null,
+  "termo_catalogo": null,
   "etapas": [
     "interpretar",
     "consultar",
