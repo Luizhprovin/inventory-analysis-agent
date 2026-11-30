@@ -57,11 +57,12 @@ def product_answer(product: Product, status: InventoryStatus, focus: AnswerFocus
         )
 
     available = f"Há {_amount(quantity, unit)} de {item} em estoque"
-    if focus == "quantidade":
-        return f"{available}."
 
     if status == InventoryStatus.ESGOTADO:
         return f"O estoque de {item} está esgotado. O mínimo definido é de {minimum_label}."
+
+    if focus == "quantidade":
+        return f"{available}."
 
     if quantity == minimum:
         return f"{available}. Essa é exatamente a quantidade mínima definida para o produto."
@@ -112,6 +113,17 @@ def _stock_summary(product: Product) -> str:
 
 def missing_variant_answer(family: str, characteristic: str, options: list[Product]) -> str:
     intro = f"Não encontrei {family} {variant_description(characteristic)} no catálogo atual."
+    return _with_catalog_options(intro, options, "A opção cadastrada é")
+
+
+def missing_item_answer(reference: str, options: list[Product]) -> str:
+    intro = f"Não encontrei “{reference}” no catálogo atual."
+    if not options:
+        return f"{intro} Se tiver o código do produto, posso conferir por ele."
+    return _with_catalog_options(intro, options, "Outro item cadastrado nessa família é")
+
+
+def _with_catalog_options(intro: str, options: list[Product], single_label: str) -> str:
     if not options:
         return intro
 
@@ -119,8 +131,7 @@ def missing_variant_answer(family: str, characteristic: str, options: list[Produ
     if len(available) == 1:
         product = available[0]
         return (
-            f"{intro} A opção cadastrada é {product.nome} ({product.codigo}). "
-            f"{_stock_summary(product)}"
+            f"{intro} {single_label} {product.nome} ({product.codigo}). {_stock_summary(product)}"
         )
     lines = [intro, "Estas são algumas opções cadastradas nessa busca."]
     lines.extend(

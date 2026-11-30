@@ -10,6 +10,7 @@ StockFilter = Literal[
 
 _UNITS = {
     "pol": "polegadas",
+    "poleg": "polegadas",
     "polegada": "polegadas",
     "polegas": "polegadas",
     "m": "metros",
@@ -19,12 +20,49 @@ _UNITS = {
     "mm": "milimetros",
     "milimetro": "milimetros",
 }
+_SIZE_WORDS = ("polegadas", "metros", "centimetros", "milimetros")
+_ALIASES = {"pendrive": "pen drive", "wireless": "sem fio"}
 _SIZE_PATTERN = r"[0-9]+ (?:polegadas|metros|centimetros|milimetros|gb|tb)"
 _SIZE = re.compile(rf"\b{_SIZE_PATTERN}\b")
 _SIZE_QUESTION = re.compile(
     rf"(?:e )?(?:(?:tem|ha|existe) )?(?:(?:um|uma|o|a) )?"
     rf"(?:(?:modelo|versao) )?(?:(?:de|com) )?({_SIZE_PATTERN})"
 )
+_TYPES_QUESTION = (
+    re.compile(
+        r"(?:e )?(.+?) (?:tem|ha|existem?) (?:de )?(?:quais|que) "
+        r"(?:tipos?|modelos?|versao|versoes|variantes?)"
+    ),
+    re.compile(
+        r"(?:e )?(?:qual|quais|que) (?:(?:o|os|a|as) )?"
+        r"(?:tipos?|modelos?|versao|versoes|variantes?) (?:de|do|da|dos|das) "
+        r"(.+?)(?: (?:existe|existem|temos|(?:voces )?tem|esta cadastrado|estao cadastrados))?"
+    ),
+)
+_ITEM_PREFIX = re.compile(r"^(?:e (?:tem )?|(?:voces? )?(?:tem|ha|existe) )")
+_NON_ITEMS = {
+    "a",
+    "algum",
+    "alguma",
+    "com",
+    "de",
+    "dela",
+    "dele",
+    "disso",
+    "em",
+    "ja",
+    "o",
+    "qual",
+    "quais",
+    "quanto",
+    "quantos",
+    "que",
+    "se",
+    "sem",
+    "sobre",
+    "um",
+    "uma",
+}
 _GENERIC_TERMS = {
     "categoria",
     "catalogo",
@@ -49,6 +87,37 @@ class CatalogLookupError(Exception):
     pass
 
 
+def _near_word(word: str, canonical: str) -> bool:
+    if min(len(word), len(canonical)) < 5 or not (word.isalpha() and canonical.isalpha()):
+        return False
+    if len(word) == len(canonical):
+        differences = [
+            i for i, (left, right) in enumerate(zip(word, canonical, strict=True)) if left != right
+        ]
+        if len(differences) == 1:
+            return True
+        if len(differences) == 2:
+            i, j = differences
+            return j == i + 1 and word[i] == canonical[j] and word[j] == canonical[i]
+        return False
+    if abs(len(word) - len(canonical)) != 1:
+        return False
+    longer, shorter = sorted((word, canonical), key=len, reverse=True)
+    index = next(
+        (i for i, pair in enumerate(zip(longer, shorter, strict=False)) if pair[0] != pair[1]),
+        len(shorter),
+    )
+    return longer[:index] + longer[index + 1 :] == shorter
+
+
+def _measurement_unit(token: str) -> str:
+    if token in _UNITS or token in _SIZE_WORDS:
+        return _UNITS.get(token, token)
+    spellings = (*_SIZE_WORDS, "polegada", "metro", "centimetro", "milimetro")
+    matches = {_UNITS.get(known, known) for known in spellings if _near_word(token, known)}
+    return next(iter(matches)) if len(matches) == 1 else token
+
+
 def _normalize(text: str) -> str:
     ascii_text = "".join(
         char
@@ -58,7 +127,11 @@ def _normalize(text: str) -> str:
     ascii_text = re.sub(r'(?<=\d)["″]', " polegadas", ascii_text)
     ascii_text = re.sub(r"(?<=\d)(?=(?:pol|cm|mm|m|gb|tb)\b)", " ", ascii_text)
     tokens = re.findall(r"[a-z0-9]+", ascii_text)
-    return " ".join(_UNITS.get(token, token) for token in tokens)
+    normalized = [
+        _measurement_unit(token) if i and tokens[i - 1].isdigit() else _ALIASES.get(token, token)
+        for i, token in enumerate(tokens)
+    ]
+    return " ".join(normalized)
 
 
 def _name(text: str) -> str:
@@ -72,6 +145,26 @@ def _contains(text: str, phrase: str) -> bool:
 def size_followup(question: str) -> str | None:
     match = _SIZE_QUESTION.fullmatch(_normalize(question))
     return match[1] if match else None
+
+
+def types_reference(question: str) -> str | None:
+    normalized = _normalize(question)
+    for pattern in _TYPES_QUESTION:
+        if match := pattern.fullmatch(normalized):
+            return match[1]
+    return None
+
+
+def explicit_item_reference(question: str) -> str | None:
+    normalized = _normalize(question)
+    prefix = _ITEM_PREFIX.match(normalized)
+    if not prefix:
+        return None
+    name = re.sub(r" (?:em estoque|disponiv[eê]l|hoje)$", "", normalized[prefix.end() :])
+    words = name.split()
+    if not 2 <= len(words) <= 8 or words[0] in _NON_ITEMS or words[0].isdigit():
+        return None
+    return name
 
 
 def requested_size(text: str) -> str | None:
@@ -89,7 +182,25 @@ def find_by_name(
     query = _name(reference)
     candidates = [product for product in products if not size or matches_variant(product, size)]
     exact = [product for product in candidates if _name(product.nome) == query]
-    return exact or [product for product in candidates if _matches_name(_name(product.nome), query)]
+    partial = exact or [
+        product for product in candidates if _matches_name(_name(product.nome), query)
+    ]
+    return partial or [product for product in candidates if _matches_spelling(product.nome, query)]
+
+
+def _matches_spelling(name: str, reference: str) -> bool:
+    if {"com", "sem"} & set(reference.split()):
+        return False
+    if not set(_SIZE.findall(reference)) <= set(_SIZE.findall(_name(name))):
+        return False
+    query, known = _terms(reference), _terms(name)
+    unknown = query - known
+    if len(query) == 1:
+        return _near_word(next(iter(query)), _family(name))
+    if not query & known or len(unknown) != 1:
+        return False
+    extra = known - query
+    return any(_near_word(next(iter(unknown)), word) for word in extra)
 
 
 def _matches_name(name: str, reference: str) -> bool:
@@ -115,6 +226,11 @@ def _family(name: str) -> str:
     if words[0] == "cabo" and len(words) > 1 and words[1] not in {"com", "sem"}:
         return " ".join(words[:2])
     return words[0]
+
+
+def related_family(products: list[Product], reference: str) -> list[Product]:
+    family = _family(reference)
+    return [product for product in products if _family(product.nome) == family]
 
 
 def size_label(size: str) -> str:

@@ -1,0 +1,32 @@
+{
+  "pergunta": "E alcool isopropiplico?",
+  "resposta": "Há 4 litros de Álcool isopropílico (PRD-011) em estoque.",
+  "acao": "consultar",
+  "produto": {
+    "codigo": "PRD-011",
+    "nome": "Álcool isopropílico",
+    "categoria": "Limpeza",
+    "quantidade_atual": 4,
+    "estoque_minimo": 10,
+    "unidade": "L"
+  },
+  "situacao": "baixo",
+  "automacao": {
+    "entregue": true,
+    "codigo": "PRD-011",
+    "status": "baixo",
+    "alerta": true,
+    "prioridade": "alta",
+    "mensagem": "Estoque baixo: Álcool isopropílico (PRD-011) tem 4 unidade(s), com mínimo de 10.",
+    "resposta_agente": "Há 4 litros de Álcool isopropílico (PRD-011) em estoque."
+  },
+  "resultados": [],
+  "total_resultados": null,
+  "termo_catalogo": null,
+  "etapas": [
+    "interpretar",
+    "consultar",
+    "responder_produto",
+    "publicar"
+  ]
+}

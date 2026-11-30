@@ -5,20 +5,29 @@ from ..automation.n8n import AutomationError
 from ..inventory.api import StockAPIError
 from ..inventory.catalog import (
     CatalogLookupError,
+    explicit_item_reference,
     filter_catalog,
     find_by_name,
     grounded_term,
     grounded_variant,
     matches_variant,
+    related_family,
     requested_size,
     requested_stock_filter,
     size_followup,
+    types_reference,
     variant_scope,
     without_size,
 )
 from ..inventory.models import Product, classify_stock
 from .planner import Decision, PlannerError
-from .responses import catalog_answer, missing_variant_answer, product_answer, resolve_focus
+from .responses import (
+    catalog_answer,
+    missing_item_answer,
+    missing_variant_answer,
+    product_answer,
+    resolve_focus,
+)
 from .state import AgentState
 
 CATALOG_RESULT_LIMIT = 20
@@ -53,9 +62,10 @@ class InventoryNodes:
 
     def interpretar(self, state: AgentState) -> dict:
         stages = [*state["etapas"], "interpretar"]
+        question = state["pergunta"]
         previous_code = state.get("codigo_anterior")
         has_context = bool(previous_code or state.get("termo_anterior"))
-        alternate_size = size_followup(state["pergunta"])
+        alternate_size = size_followup(question)
         if alternate_size:
             decision = (
                 Decision(acao="variacao", referencia=alternate_size)
@@ -64,15 +74,21 @@ class InventoryNodes:
             )
             return {"decisao": decision, "etapas": stages}
         try:
-            decision = self.planner.plan(state["pergunta"])
-            if decision.acao == "retomar":
+            decision = self.planner.plan(question)
+            family = types_reference(question)
+            item = explicit_item_reference(question)
+            if family and decision.acao != "fora_escopo":
+                decision = Decision(acao="listar", referencia=family)
+            elif item and decision.acao in {"esclarecer", "retomar"}:
+                decision = Decision(acao="consultar", referencia=item, foco=decision.foco)
+            elif decision.acao == "retomar":
                 decision = (
                     Decision(acao="consultar", referencia=previous_code, foco=decision.foco)
                     if previous_code
                     else Decision(acao="esclarecer")
                 )
             if decision.acao == "variacao":
-                characteristic = grounded_variant(state["pergunta"], decision.referencia)
+                characteristic = grounded_variant(question, decision.referencia)
                 decision = (
                     Decision(acao="variacao", referencia=characteristic)
                     if characteristic and has_context
@@ -108,27 +124,41 @@ class InventoryNodes:
             return {"erro": str(exc), "etapas": stages}
 
     def _find_product(self, state: AgentState, reference: str) -> Product:
-        if state["decisao"].acao == "variacao":
+        is_variant = state["decisao"].acao == "variacao"
+        code_match = re.search(r"\bPRD-\d{3}\b", reference.upper())
+        if code_match and not is_variant:
+            return self.stock_api.get_product(code_match.group())
+
+        question = state["pergunta"]
+        catalog = self.stock_api.list_products()
+        explicit = explicit_item_reference(question)
+        if explicit and related_family(catalog, explicit):
+            return self._find_named_product(catalog, explicit, requested_size(question))
+
+        if is_variant:
             term = state.get("termo_anterior")
             code = state.get("codigo_anterior") if not term else None
-            family, options = variant_scope(self.stock_api.list_products(), code, term)
+            family, options = variant_scope(catalog, code, term)
             matches = [product for product in options if matches_variant(product, reference)]
             if not matches:
                 raise CatalogLookupError(missing_variant_answer(family, reference, options))
             return self._select_match(matches, reference)
 
-        code_match = re.search(r"\bPRD-\d{3}\b", reference.upper())
-        if code_match:
-            return self.stock_api.get_product(code_match.group())
+        return self._find_named_product(catalog, reference, requested_size(question))
 
-        catalog = self.stock_api.list_products()
-        size = requested_size(state["pergunta"])
+    def _find_named_product(
+        self, catalog: list[Product], reference: str, size: str | None
+    ) -> Product:
         matches = find_by_name(catalog, reference, size=size)
         if not matches and size:
             family = without_size(reference)
             options = find_by_name(catalog, family) if family else []
             if options:
                 raise CatalogLookupError(missing_variant_answer(family, size, options))
+        if not matches:
+            raise CatalogLookupError(
+                missing_item_answer(reference, related_family(catalog, reference))
+            )
         return self._select_match(matches, reference)
 
     @staticmethod

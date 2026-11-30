@@ -188,13 +188,52 @@ def test_lista_mantem_familia_para_variantes_ausentes_e_esgotadas() -> None:
         )
         listing = agent.ask("Quais tipos de monitores existem?")
         absent = agent.ask("tem de 50 polegas?", previous_catalog_term=listing.termo_catalogo)
-        empty = agent.ask("tem de 32 polegadas?", previous_catalog_term=listing.termo_catalogo)
+        empty = agent.ask("tem de 32 poelgadas?", previous_catalog_term=listing.termo_catalogo)
 
     assert listing.total_resultados == 2
     assert absent.acao == "variacao" and absent.produto is None
     assert "50 polegadas" in absent.resposta and "Monitor 24 polegadas" in absent.resposta
     assert empty.produto is not None and empty.produto.codigo == "PRD-002"
     assert empty.situacao == "esgotado"
+
+
+def test_busca_tolera_erro_no_nome_sem_confundir_outro_produto_da_familia() -> None:
+    alcohol = {
+        **PRODUCT,
+        "codigo": "PRD-011",
+        "nome": "Álcool isopropílico",
+        "categoria": "Limpeza",
+        "unidade": "L",
+    }
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/produtos"
+        return httpx.Response(200, json={"total": 1, "produtos": [alcohol]})
+
+    with StockAPIClient(transport=httpx.MockTransport(respond)) as api:
+        agent = InventoryAgent(Planner(Decision(acao="esclarecer")), api)
+        typo = agent.ask("E alcool isopropiplico?", previous_product_code="PRD-003")
+        absent = agent.ask("E alcool comum?", previous_product_code="PRD-011")
+
+    assert typo.produto is not None and typo.produto.codigo == "PRD-011"
+    assert absent.produto is None and absent.situacao is None
+    assert "Não encontrei “alcool comum”" in absent.resposta
+    assert "Outro item cadastrado" in absent.resposta and "Álcool isopropílico" in absent.resposta
+
+
+def test_pergunta_invertida_por_tipos_lista_os_produtos_da_familia() -> None:
+    pen = {**PRODUCT, "codigo": "PRD-006", "nome": "Caneta esferográfica azul"}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/produtos"
+        return httpx.Response(200, json={"total": 2, "produtos": [PRODUCT, pen]})
+
+    with StockAPIClient(transport=httpx.MockTransport(respond)) as api:
+        agent = InventoryAgent(Planner(Decision(acao="esclarecer")), api)
+        result = agent.ask("Caneta tem de quais tipos?")
+
+    assert result.acao == "listar" and result.termo_catalogo == "caneta"
+    assert [entry.produto.codigo for entry in result.resultados] == ["PRD-006"]
 
 
 def test_variante_de_conexao_preserva_a_diferenca_entre_com_e_sem_fio() -> None:
